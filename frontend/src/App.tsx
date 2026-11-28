@@ -15,6 +15,7 @@ import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
+import ReputacionPage from '@/pages/ReputacionPage'
 import ReservarPage from '@/pages/ReservarPage'
 import SaldoPage from '@/pages/SaldoPage'
 
@@ -40,6 +41,7 @@ export function App() {
         <Route element={<RoleGuard allowedRoles={['barbero']} />}>
           <Route path="/barbero/portafolio" element={<PortafolioPage />} />
           <Route path="/barbero/saldo" element={<SaldoPage />} />
+          <Route path="/barbero/reputacion" element={<ReputacionPage />} />
         </Route>
 
         {/* Rutas exclusivas de Administrador */}

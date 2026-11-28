@@ -30,6 +30,8 @@ from apps.barberos.models import Barbero, HorarioBarbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
 from apps.citas.models import Cita
+from apps.finanzas.models import Pago
+from apps.finanzas.services import registrar_pago
 
 ANONIMO, CLIENTE, BARBERO, ADMIN = "anonimo", "cliente", "barbero", "admin"
 ROLES = (ANONIMO, CLIENTE, BARBERO, ADMIN)
@@ -61,6 +63,19 @@ CASOS = [
     ("get", "/api/v1/auth/protected-test", None, por_rol(401, 403, 403, 200)),
     # Finanzas: solo el administrador.
     ("get", "/api/v1/admin/finanzas", None, por_rol(401, 403, 403, 200)),
+    # Pagos (HU-11): cobrar y las listas de caja son del administrador (el cuerpo
+    # vacio da 400 al admin: solo se verifica la autorizacion). Mis recibos lo ve
+    # cada usuario "como cliente"; el recibo, el admin o el cliente dueño.
+    ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
+    ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
+    ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
+    ("get", "/api/v1/payments/mine", None, por_rol(401, 200, 200, 200)),
+    (
+        "get",
+        "/api/v1/payments/{pago_cliente}/receipt",
+        None,
+        por_rol(401, 200, 403, 200),
+    ),
     # Citas: reservar es publico; cancelar y reprogramar, solo el propietario
     # (el barbero y el admin actuan "como cliente" sobre sus propias citas).
     ("post", "/api/v1/appointments", {}, todos(400)),
@@ -187,6 +202,10 @@ RUTAS_REVISADAS = {
     "barberos:horario-semanal",
     "barberos:horario-dia",
     "finanzas:finanzas",
+    "finanzas:pagos",
+    "finanzas:pagos-pendientes",
+    "finanzas:pagos-mios",
+    "finanzas:recibo",
 }
 
 
@@ -198,7 +217,7 @@ def limpiar_throttle():
     cache.clear()
 
 
-def _cita(cliente, barbero, servicio, hora: int) -> Cita:
+def _cita(cliente, barbero, servicio, hora: int, estado=Cita.Estado.PENDING) -> Cita:
     inicio = (timezone.now() + timedelta(days=2)).replace(
         hour=hora, minute=0, second=0, microsecond=0
     )
@@ -210,6 +229,18 @@ def _cita(cliente, barbero, servicio, hora: int) -> Cita:
         start_at=inicio,
         end_at=inicio + timedelta(minutes=servicio.duration_minutes),
         price=servicio.price,
+        status=estado,
+    )
+
+
+def _pago_de(cliente, admin, barbero, servicio, hora: int) -> Pago:
+    """Un pago ya registrado de una cita del cliente (para probar el recibo)."""
+    cita = _cita(cliente, barbero, servicio, hora, estado=Cita.Estado.COMPLETED)
+    return registrar_pago(
+        cita_id=cita.pk,
+        barberia=barbero.barberia,
+        administrador=admin,
+        metodo=Pago.Metodo.CASH,
     )
 
 
@@ -255,6 +286,7 @@ def contexto(make_user):
             "cita_cliente": _cita(cliente, ajeno, servicio, 10).pk,
             "cita_barbero": _cita(barbero_user, ajeno, servicio, 11).pk,
             "cita_admin": _cita(admin, ajeno, servicio, 12).pk,
+            "pago_cliente": _pago_de(cliente, admin, ajeno, servicio, 13).pk,
             "fecha": (timezone.now() + timedelta(days=7)).date().isoformat(),
             "nuevo_inicio": inicio_nuevo.isoformat(),
         },

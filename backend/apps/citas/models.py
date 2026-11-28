@@ -41,6 +41,9 @@ class Cita(models.Model):
         CANCELLED = "CANCELLED", "Cancelada"
         COMPLETED = "COMPLETED", "Completada"
         NO_SHOW = "NO_SHOW", "No asistio"
+        # HU-11: la cita completada ya cobrada. Estado terminal: solo lo asigna
+        # `finanzas.services.registrar_pago`, junto con la creacion del Pago.
+        PAID = "PAID", "Pagada"
 
     barberia = models.ForeignKey(
         "barberias.Barberia", on_delete=models.PROTECT, related_name="citas"

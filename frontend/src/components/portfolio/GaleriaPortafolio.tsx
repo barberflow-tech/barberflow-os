@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PestanasBarbero } from '@/components/barbero/PestanasBarbero'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { Dropzone } from './Dropzone'
@@ -95,6 +96,10 @@ export function GaleriaPortafolio({
           </div>
         </div>
       </header>
+
+      <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:px-12">
+        <PestanasBarbero />
+      </div>
 
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-20">
         <div className="mb-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">

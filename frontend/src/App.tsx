@@ -16,6 +16,7 @@ import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
 import ReservarPage from '@/pages/ReservarPage'
+import SaldoPage from '@/pages/SaldoPage'
 
 export function App() {
   return (
@@ -38,6 +39,7 @@ export function App() {
 
         <Route element={<RoleGuard allowedRoles={['barbero']} />}>
           <Route path="/barbero/portafolio" element={<PortafolioPage />} />
+          <Route path="/barbero/saldo" element={<SaldoPage />} />
         </Route>
 
         {/* Rutas exclusivas de Administrador */}

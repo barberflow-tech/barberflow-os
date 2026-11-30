@@ -53,6 +53,8 @@ def por_rol(anonimo: int, cliente: int, barbero: int, admin: int) -> dict[str, i
 # (metodo, ruta, cuerpo, codigo esperado por rol). La ruta usa los datos de
 # `contexto`: {servicio}, {propio}, {ajeno}, {cita_cliente}, etc.
 CASOS = [
+    ("get", "/api/v1/scores/me", None, por_rol(401, 200, 403, 403)),
+    ("get", "/api/v1/scores/clients", None, por_rol(401, 403, 403, 200)),
     # Cuenta y sesion: publicas.
     ("post", "/api/v1/auth/register", {}, todos(400)),
     ("post", "/api/v1/auth/login", {}, todos(400)),
@@ -206,6 +208,8 @@ RUTAS_REVISADAS = {
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",
+    "puntajes:mi-puntaje",
+    "puntajes:puntajes-clientes",
 }
 
 

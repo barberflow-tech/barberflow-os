@@ -107,6 +107,13 @@ CASOS = [
     ),
     # Bloqueos de agenda: solo el administrador (no se editan: se borran y crean).
     # Historial (canceladas y vencidas): cada usuario autenticado ve solo las suyas.
+    ("get", "/api/v1/appointments/mine", None, por_rol(401, 403, 200, 403)),
+    (
+        "post",
+        "/api/v1/appointments/{cita_cliente}/complete",
+        None,
+        por_rol(401, 403, 404, 403),
+    ),
     ("get", "/api/v1/appointments/history", None, por_rol(401, 200, 200, 200)),
     ("get", "/api/v1/blocks", None, por_rol(401, 403, 403, 200)),
     ("post", "/api/v1/blocks", {}, por_rol(401, 403, 403, 400)),
@@ -189,6 +196,8 @@ RUTAS_REVISADAS = {
     "citas:cancelar",
     "citas:reprogramar",
     "citas:historial",
+    "citas:agenda-barbero",
+    "citas:completar-barbero",
     "citas:disponibilidad",
     "citas:bloqueos",
     "citas:bloqueo-detalle",

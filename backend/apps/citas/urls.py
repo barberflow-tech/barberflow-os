@@ -1,9 +1,11 @@
 from django.urls import re_path
 
 from .views import (
+    AgendaBarberoView,
     BloqueoAgendaDetalleView,
     BloqueosAgendaView,
     CancelarCitaView,
+    CompletarCitaBarberoView,
     CrearCitaView,
     DisponibilidadView,
     HistorialCitasView,
@@ -38,6 +40,14 @@ urlpatterns = [
         r"^appointments/(?P<cita_id>\d{1,18})/reschedule/?$",
         ReprogramarCitaView.as_view(),
         name="reprogramar",
+    ),
+    re_path(
+        r"^appointments/mine/?$", AgendaBarberoView.as_view(), name="agenda-barbero"
+    ),
+    re_path(
+        r"^appointments/(?P<cita_id>\d{1,18})/complete/?$",
+        CompletarCitaBarberoView.as_view(),
+        name="completar-barbero",
     ),
     re_path(r"^availability/?$", DisponibilidadView.as_view(), name="disponibilidad"),
 ]

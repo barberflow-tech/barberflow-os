@@ -303,6 +303,7 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `POST /api/v1/appointments` | Público, requiere datos de contacto | Permitido según contexto | Permitido con membresía | Permitido con membresía |
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
+| `POST /api/v1/deposits/webhook` | Token de la pasarela | Token de la pasarela | Token de la pasarela | Token de la pasarela |
 | Finanzas (`/admin/finanzas` en el criterio de la HU), POS y asignación de roles, al incorporar sus APIs | 401 | 403 | 403 | Permitido |
 
 Importa `SoloAdministrador` o `SoloBarbero` desde `apps.usuarios.permissions`

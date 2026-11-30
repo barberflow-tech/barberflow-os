@@ -37,6 +37,7 @@ class CitaQuerySet(models.QuerySet):
 class Cita(models.Model):
     class Estado(models.TextChoices):
         PENDING = "PENDING", "Pendiente"
+        AWAITING_DEPOSIT = "AWAITING_DEPOSIT", "En espera de abono"
         CONFIRMED = "CONFIRMED", "Confirmada"
         CANCELLED = "CANCELLED", "Cancelada"
         COMPLETED = "COMPLETED", "Completada"

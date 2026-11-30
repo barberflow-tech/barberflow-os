@@ -33,6 +33,7 @@ from .serializers import (
     HorarioDiaEntradaSerializer,
     HorarioSemanalEntradaSerializer,
     HorarioSemanalSerializer,
+    PorcentajeComisionSerializer,
     PortfolioBarberoSerializer,
     PortfolioUploadSerializer,
     ServicioPortafolioSerializer,
@@ -351,6 +352,20 @@ class BarberoServiciosAdminView(APIView):
             )
         barbero.servicios.set(servicios)
         return Response(BarberoPublicoSerializer(barbero).data)
+
+
+class PorcentajeComisionView(APIView):
+    permission_classes = [IsAuthenticated, SoloAdministrador]
+
+    def patch(self, request, barbero_id: int):
+        barberia = barberia_de(request.user)
+        if barberia is None:
+            raise PermissionDenied("El usuario no pertenece a ninguna barbería.")
+        barbero = get_object_or_404(Barbero, pk=barbero_id, barberia=barberia)
+        serializer = PorcentajeComisionSerializer(barbero, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class PortafolioPublicoView(APIView):

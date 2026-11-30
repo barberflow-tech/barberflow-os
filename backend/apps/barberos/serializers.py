@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
-from apps.barberos.models import HorarioBarbero, PortfolioBarbero
+from apps.barberos.models import Barbero, HorarioBarbero, PortfolioBarbero
 from apps.catalogo.models import Servicio
 
 from .services import MAX_UPLOAD_SIZE
@@ -200,3 +200,15 @@ class FotoPublicaSerializer(serializers.ModelSerializer):
 
     def get_barbero(self, foto):
         return {"id": foto.barbero_id, "name": foto.barbero.name}
+
+
+class PorcentajeComisionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Barbero
+        fields = ("commission_percent",)
+        extra_kwargs = {"commission_percent": {"required": True}}
+
+    def update(self, instance, validated_data):
+        instance.commission_percent = validated_data["commission_percent"]
+        instance.save(update_fields=["commission_percent", "updated_at"])
+        return instance

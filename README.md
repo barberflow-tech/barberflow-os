@@ -302,6 +302,7 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `GET /api/v1/availability` | Público | Permitido según contexto | Permitido con membresía | Permitido con membresía |
 | `POST /api/v1/appointments` | Público, requiere datos de contacto | Permitido según contexto | Permitido con membresía | Permitido con membresía |
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
+| `PATCH /api/v1/barbers/{id}/commission` | 401 | 403 | 403 | Barbero de su barbería activa |
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
 | Finanzas (`/admin/finanzas` en el criterio de la HU), POS y asignación de roles, al incorporar sus APIs | 401 | 403 | 403 | Permitido |
 

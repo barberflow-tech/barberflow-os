@@ -6,6 +6,7 @@ from .views import (
     HorarioDiaView,
     HorarioSemanalView,
     MisServiciosView,
+    PorcentajeComisionView,
     PortafolioPublicoView,
     PortfolioBarberoUploadView,
 )
@@ -33,6 +34,11 @@ urlpatterns = [
         r"^barbers/me/services/?$",
         MisServiciosView.as_view(),
         name="barber-my-services",
+    ),
+    re_path(
+        r"^barbers/(?P<barbero_id>\d{1,18})/commission/?$",
+        PorcentajeComisionView.as_view(),
+        name="barber-commission",
     ),
     re_path(r"^barbers/?$", BarberoListView.as_view(), name="barber-list"),
     re_path(

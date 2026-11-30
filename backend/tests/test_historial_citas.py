@@ -147,6 +147,16 @@ def test_no_incluye_citas_activas_futuras_en_curso_ni_completadas(
 
 
 @pytest.mark.django_db
+def test_no_incluye_citas_pagadas(cliente, barbero, servicio):
+    cita_de(cliente, barbero, servicio, en=timedelta(days=-4), estado=Cita.Estado.PAID)
+
+    response = api_de(cliente).get(URL)
+
+    assert response.status_code == 200
+    assert response.data == []
+
+
+@pytest.mark.django_db
 def test_solo_devuelve_las_citas_del_propio_cliente(
     cliente, otro_cliente, barbero, servicio
 ):

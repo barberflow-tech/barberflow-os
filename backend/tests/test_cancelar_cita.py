@@ -251,7 +251,12 @@ def test_rechazar_cancelacion_de_cita_inexistente(propietario):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "estado",
-    [Cita.Estado.CANCELLED, Cita.Estado.COMPLETED, Cita.Estado.NO_SHOW],
+    [
+        Cita.Estado.CANCELLED,
+        Cita.Estado.COMPLETED,
+        Cita.Estado.NO_SHOW,
+        Cita.Estado.PAID,
+    ],
 )
 def test_rechazar_cancelacion_de_cita_en_estado_no_modificable(
     propietario, barbero, servicio, inicio, estado

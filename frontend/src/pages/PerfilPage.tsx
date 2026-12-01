@@ -8,6 +8,7 @@ import { botonPrimario, titulo } from '@/components/booking/wizard/estilos'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
 import { AvisoCita, type Aviso } from '@/components/perfil/AvisoCita'
+import { CitasPagadas } from '@/components/perfil/CitasPagadas'
 import { ModalCancelar } from '@/components/perfil/ModalCancelar'
 import { ModalReprogramar } from '@/components/perfil/ModalReprogramar'
 import { cancelacionSeraTardia, textoHoras } from '@/components/perfil/reglas'
@@ -32,7 +33,7 @@ export function PerfilPage() {
     cancelarCita,
     reprogramarCita,
   } = useCitasStore()
-  const [vista, setVista] = useState<'proximas' | 'canceladas'>('proximas')
+  const [vista, setVista] = useState<'proximas' | 'pagadas' | 'canceladas'>('proximas')
 
   const [aReprogramar, setAReprogramar] = useState<CitaConfirmada | null>(null)
   const [aCancelar, setACancelar] = useState<CitaConfirmada | null>(null)
@@ -58,7 +59,7 @@ export function PerfilPage() {
     return () => clearInterval(id)
   }, [])
 
-  function abrirVista(nueva: 'proximas' | 'canceladas') {
+  function abrirVista(nueva: typeof vista) {
     setVista(nueva)
     if (nueva === 'canceladas') void fetchCanceladas()
   }
@@ -143,6 +144,7 @@ export function PerfilPage() {
             {(
               [
                 ['proximas', 'Próximas'],
+                ['pagadas', 'Pagadas'],
                 ['canceladas', 'Canceladas'],
               ] as const
             ).map(([id, texto]) => (
@@ -164,6 +166,8 @@ export function PerfilPage() {
           </div>
 
           {aviso && <AvisoCita aviso={aviso} onCerrar={() => setAviso(null)} />}
+
+          {vista === 'pagadas' && <CitasPagadas />}
 
           {vista === 'canceladas' && (
             <>

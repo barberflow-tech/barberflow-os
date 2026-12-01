@@ -301,6 +301,8 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `POST /api/v1/services`, `PUT /api/v1/services/{id}`, `DELETE /api/v1/services/{id}` | 401 | 403 | 403 | Permitido |
 | `GET /api/v1/availability` | Público | Permitido según contexto | Permitido con membresía | Permitido con membresía |
 | `POST /api/v1/appointments` | Público, requiere datos de contacto | Permitido según contexto | Permitido con membresía | Permitido con membresía |
+| `GET /api/v1/appointments/mine` | 401 | 403 | Citas pendientes propias en su barbería | 403 |
+| `POST /api/v1/appointments/{id}/complete` | 401 | 403 | Cita propia confirmada que ya inició | 403 |
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
 | Finanzas (`/admin/finanzas` en el criterio de la HU), POS y asignación de roles, al incorporar sus APIs | 401 | 403 | 403 | Permitido |

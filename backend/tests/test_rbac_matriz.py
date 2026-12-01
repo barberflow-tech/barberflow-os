@@ -55,6 +55,7 @@ def por_rol(anonimo: int, cliente: int, barbero: int, admin: int) -> dict[str, i
 CASOS = [
     ("get", "/api/v1/scores/me", None, por_rol(401, 200, 403, 403)),
     ("get", "/api/v1/scores/clients", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/deposits/webhook", {}, todos(403)),
     # Cuenta y sesion: publicas.
     ("post", "/api/v1/auth/register", {}, todos(400)),
     ("post", "/api/v1/auth/login", {}, todos(400)),
@@ -185,6 +186,7 @@ CASOS = [
 
 # Nombre (con namespace) de cada ruta de la API revisada contra la matriz.
 RUTAS_REVISADAS = {
+    "pagos:webhook-abono",
     "usuarios:register",
     "usuarios:login",
     "usuarios:logout",

@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.barberos.models import Barbero
 from apps.catalogo.models import Servicio
+from apps.usuarios.models import nombre_de
 
 from .models import BloqueoAgenda, Cita
 from .services import (
@@ -244,3 +245,34 @@ class BloqueoAgendaSerializer(serializers.ModelSerializer):
                 {"end_at": "El fin debe ser posterior al inicio."}
             )
         return attrs
+
+
+class CitaAgendaBarberoSerializer(serializers.ModelSerializer):
+    client = serializers.SerializerMethodField()
+    phone = serializers.CharField(source="contact_phone", read_only=True)
+    service = serializers.CharField(source="service.name", read_only=True)
+    can_complete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Cita
+        fields = (
+            "id",
+            "start_at",
+            "client",
+            "phone",
+            "service",
+            "price",
+            "status",
+            "can_complete",
+        )
+
+    def get_client(self, cita: Cita) -> str:
+        if cita.contact_name:
+            return cita.contact_name
+        if cita.client is None:
+            return "Visitante"
+        return nombre_de(cita.client) or cita.client.get_username()
+
+    def get_can_complete(self, cita: Cita) -> bool:
+        ahora = self.context["ahora"]
+        return cita.status == Cita.Estado.CONFIRMED and cita.start_at <= ahora

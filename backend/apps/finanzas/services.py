@@ -1,0 +1,248 @@
+"""Casos de uso de finanzas (HU-11): cobro de la cita, recibo y estado de pago.
+
+La logica de negocio vive aqui y no en las views: la view solo traduce
+HTTP <-> llamadas a este modulo.
+"""
+
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from django.contrib.auth.models import AbstractBaseUser
+from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
+from django.utils import timezone
+
+from apps.barberias.models import Barberia, barberia_de
+from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
+from apps.citas.models import Cita
+from apps.usuarios.models import Rol, nombre_de, rol_de
+
+from .models import ContadorRecibo, EstadoPago, Pago
+
+LONGITUD_NOMBRE = 150
+
+
+class FinanzasError(Exception):
+    """Error de negocio de finanzas."""
+
+
+class CitaNoEncontradaError(FinanzasError):
+    """La cita no existe o no pertenece a la barberia del administrador."""
+
+
+class CitaNoCobrableError(FinanzasError):
+    """Solo se cobra una cita COMPLETED; `estado_cita` dice en cual esta."""
+
+    def __init__(self, estado_cita: str) -> None:
+        super().__init__("Solo se puede cobrar una cita completada.")
+        self.estado_cita = estado_cita
+
+
+class PagoYaRegistradoError(FinanzasError):
+    """La cita ya fue cobrada: no se crea un segundo pago ni otro recibo."""
+
+
+class ReciboNoEncontradoError(FinanzasError):
+    """El recibo no existe o es de otra barberia (no se revela cual de las dos)."""
+
+
+class SinAccesoAlReciboError(FinanzasError):
+    """El usuario no es el cliente de la cita ni administrador de la barberia."""
+
+
+def formatear_codigo_recibo(numero: int) -> str:
+    """Codigo impreso del recibo: 123 -> «R-000123»."""
+    return f"R-{numero:06d}"
+
+
+def monto_abonado(cita: Cita) -> Decimal:
+    """Abono aprobado de la cita. Cero hasta que HU-20 registre los abonos.
+
+    Es el unico punto que hay que conectar para que `estado_de_pago` empiece a
+    devolver `PARTIAL`.
+    """
+    return Decimal("0")
+
+
+def estado_de_pago(cita: Cita) -> EstadoPago:
+    """PAID si la cita ya se cobro, PARTIAL si solo hay abono y PENDING si no hay nada."""
+    if cita.status == Cita.Estado.PAID:
+        return EstadoPago.PAID
+    if monto_abonado(cita) > 0:
+        return EstadoPago.PARTIAL
+    return EstadoPago.PENDING
+
+
+def nombre_del_cliente(cita: Cita) -> str:
+    """Nombre del cliente: el de su cuenta o, si reservo sin cuenta, su contacto."""
+    cliente = cita.client
+    if cliente is None:
+        return cita.contact_name[:LONGITUD_NOMBRE]
+    nombre = nombre_de(cliente) or cita.contact_name or cliente.email
+    return nombre[:LONGITUD_NOMBRE]
+
+
+def _bloquear_cita_de_barberia(cita_id: int, barberia: Barberia) -> Cita:
+    """SELECT ... FOR UPDATE de la cita; debe llamarse dentro de `atomic()`.
+
+    Filtra por barberia: la cita de otro negocio se trata como inexistente.
+    `of=("self",)` bloquea solo la fila de la cita (los joins a cliente y
+    perfil son opcionales y PostgreSQL no permite bloquear ese lado).
+    """
+    cita = (
+        Cita.objects.select_for_update(of=("self",))
+        .select_related("barberia", "service", "barber", "client__perfil")
+        .filter(pk=cita_id, barberia=barberia)
+        .first()
+    )
+    if cita is None:
+        raise CitaNoEncontradaError("La cita no existe.")
+    return cita
+
+
+def validar_cita_cobrable(cita: Cita) -> None:
+    """Solo una cita COMPLETED se cobra; PAID es un doble cobro y el resto, no cobrable."""
+    if cita.status == Cita.Estado.COMPLETED:
+        return
+    if cita.status == Cita.Estado.PAID:
+        raise PagoYaRegistradoError("La cita ya fue pagada.")
+    raise CitaNoCobrableError(cita.status)
+
+
+def siguiente_numero_recibo(barberia: Barberia) -> int:
+    """Toma el siguiente numero de recibo de la barberia; dentro de `atomic()`.
+
+    Bloquea la fila del contador hasta el COMMIT, asi dos cobros de la misma
+    barberia se turnan y nunca reciben el mismo numero. Como el incremento viaja
+    en la transaccion del pago, un rollback devuelve el numero: no hay saltos.
+    """
+    ContadorRecibo.objects.get_or_create(barberia=barberia)
+    contador = ContadorRecibo.objects.select_for_update().get(barberia=barberia)
+    contador.last_number += 1
+    contador.save(update_fields=["last_number"])
+    return contador.last_number
+
+
+def _crear_pago(
+    *,
+    cita: Cita,
+    administrador: AbstractBaseUser,
+    metodo: str,
+    referencia: str,
+    momento: datetime,
+) -> Pago:
+    """Crea el pago con el monto de la cita y los nombres que se imprimen."""
+    return Pago.objects.create(
+        barberia=cita.barberia,
+        appointment=cita,
+        amount=cita.price,
+        method=metodo,
+        card_reference=referencia if metodo == Pago.Metodo.CARD else "",
+        collected_by=administrador,
+        paid_at=momento,
+        receipt_number=siguiente_numero_recibo(cita.barberia),
+        client_name=nombre_del_cliente(cita),
+        service_name=cita.service.name,
+        barber_name=cita.barber.name,
+        barberia_name=cita.barberia.name,
+    )
+
+
+def _marcar_cita_pagada(cita: Cita) -> None:
+    cita.status = Cita.Estado.PAID
+    cita.save(update_fields=["status", "updated_at"])
+
+
+def registrar_pago(
+    *,
+    cita_id: int,
+    barberia: Barberia,
+    administrador: AbstractBaseUser,
+    metodo: str,
+    referencia: str = "",
+    ahora: datetime | None = None,
+) -> Pago:
+    """Cobra una cita COMPLETED de forma atomica: crea el pago y la deja PAID (HU-11).
+
+    Todo ocurre en una sola `transaction.atomic()`: o se guardan el pago, su
+    numero de recibo y el cambio de estado, o no se guarda nada.
+
+    Doble cobro y carreras, en tres capas:
+    1. Se bloquea la fila de la cita (FOR UPDATE). Un segundo cobro espera, y al
+       despertar relee la fila ya confirmada: ve PAID y se rechaza.
+    2. Se valida el estado con la cita bloqueada, antes de tocar el contador:
+       un cobro rechazado no consume numero de recibo.
+    3. La BD tiene la cita unica en Pago, como respaldo si algun camino se
+       salta el bloqueo.
+
+    Orden de bloqueos: cita -> contador. Solo este caso de uso toma el contador y
+    siempre despues de la cita, asi que no puede formarse un ciclo de espera.
+    `ahora` lo inyectan las pruebas para fijar la fecha del pago.
+    """
+    momento = ahora or timezone.now()
+    try:
+        with transaction.atomic():
+            cita = _bloquear_cita_de_barberia(cita_id, barberia)
+            validar_cita_cobrable(cita)
+            pago = _crear_pago(
+                cita=cita,
+                administrador=administrador,
+                metodo=metodo,
+                referencia=referencia,
+                momento=momento,
+            )
+            _marcar_cita_pagada(cita)
+            return pago
+    except IntegrityError as exc:
+        # Se captura fuera del atomic: la transaccion ya hizo ROLLBACK.
+        if Pago.objects.filter(appointment_id=cita_id).exists():
+            raise PagoYaRegistradoError("La cita ya fue pagada.") from exc
+        raise
+
+
+def listar_citas_por_cobrar(barberia: Barberia) -> QuerySet[Cita]:
+    """Citas completadas de la barberia que aun no se cobran, las mas antiguas primero."""
+    return (
+        Cita.objects.filter(barberia=barberia, status=Cita.Estado.COMPLETED)
+        .select_related("client__perfil", "service", "barber")
+        .order_by("start_at", "pk")
+    )
+
+
+def _limites_del_dia(dia: date) -> tuple[datetime, datetime]:
+    """Inicio (incluido) y fin (excluido) del dia en la hora local de la barberia."""
+    inicio = datetime.combine(dia, time.min, tzinfo=ZONA_HORARIA_BARBERIA)
+    return inicio, inicio + timedelta(days=1)
+
+
+def listar_pagos_del_dia(barberia: Barberia, dia: date | None = None) -> QuerySet[Pago]:
+    """Pagos de la barberia en `dia` (hoy por defecto), segun su hora local."""
+    inicio, fin = _limites_del_dia(
+        dia or timezone.localdate(timezone=ZONA_HORARIA_BARBERIA)
+    )
+    return Pago.objects.filter(barberia=barberia, paid_at__gte=inicio, paid_at__lt=fin)
+
+
+def listar_mis_pagos(usuario: AbstractBaseUser) -> QuerySet[Pago]:
+    """Pagos de las citas que el usuario reservo con su propia cuenta."""
+    return Pago.objects.filter(appointment__client=usuario)
+
+
+def obtener_recibo(*, pago_id: int, usuario: AbstractBaseUser) -> Pago:
+    """Devuelve el pago si el usuario puede ver su recibo.
+
+    Lo ve el cliente dueño de la cita y el administrador de la misma barberia.
+    Un administrador de otra barberia recibe «no encontrado» (no se le revela
+    que existe); cualquier otro usuario, «sin acceso».
+    """
+    pago = Pago.objects.select_related("appointment").filter(pk=pago_id).first()
+    if pago is None:
+        raise ReciboNoEncontradoError("El recibo no existe.")
+    if pago.appointment.client_id == usuario.pk:
+        return pago
+    if rol_de(usuario) != Rol.ADMIN:
+        raise SinAccesoAlReciboError("No tienes acceso a este recibo.")
+    barberia = barberia_de(usuario)
+    if barberia is None or barberia.pk != pago.barberia_id:
+        raise ReciboNoEncontradoError("El recibo no existe.")
+    return pago

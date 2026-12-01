@@ -456,7 +456,12 @@ def test_rechazar_reprogramacion_sin_zona_horaria(propietario, cita):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "estado",
-    [Cita.Estado.CANCELLED, Cita.Estado.COMPLETED, Cita.Estado.NO_SHOW],
+    [
+        Cita.Estado.CANCELLED,
+        Cita.Estado.COMPLETED,
+        Cita.Estado.NO_SHOW,
+        Cita.Estado.PAID,
+    ],
 )
 def test_rechazar_reprogramacion_de_cita_en_estado_no_modificable(
     propietario, barbero, servicio, horarios, nuevo_inicio, estado

@@ -7,6 +7,7 @@ import { RoleGuard } from '@/components/auth/RoleGuard'
 import { AvisoSesionCerrada } from '@/components/layout/AvisoSesionCerrada'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import AdminPage from '@/pages/AdminPage'
+import { AgendaBarberoPage } from '@/pages/AgendaBarberoPage'
 import BienvenidaPage from '@/pages/BienvenidaPage'
 import DevCalendarioPage from '@/pages/DevCalendarioPage'
 import InicioPage from '@/pages/InicioPage'
@@ -15,6 +16,7 @@ import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
+import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
 import SaldoPage from '@/pages/SaldoPage'
 
@@ -31,6 +33,7 @@ export function App() {
 
         <Route element={<RoleGuard allowedRoles={['admin', 'barbero', 'cliente']} />}>
           <Route path="/bienvenida" element={<BienvenidaPage />} />
+          <Route path="/recibo/:id" element={<ReciboPage />} />
         </Route>
 
         <Route element={<RoleGuard allowedRoles={['cliente']} />}>
@@ -38,6 +41,7 @@ export function App() {
         </Route>
 
         <Route element={<RoleGuard allowedRoles={['barbero']} />}>
+          <Route path="/barbero/agenda" element={<AgendaBarberoPage />} />
           <Route path="/barbero/portafolio" element={<PortafolioPage />} />
           <Route path="/barbero/saldo" element={<SaldoPage />} />
         </Route>

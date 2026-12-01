@@ -168,6 +168,7 @@ def test_omitir_citas_pasadas_o_con_menos_de_90_minutos(crear_cita):
         (Cita.Estado.CANCELLED, False),
         (Cita.Estado.COMPLETED, False),
         (Cita.Estado.NO_SHOW, False),
+        (Cita.Estado.PAID, False),
     ],
 )
 def test_recordar_solo_citas_activas(crear_cita, estado, se_envia):

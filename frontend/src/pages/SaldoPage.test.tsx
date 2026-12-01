@@ -140,7 +140,7 @@ describe('SaldoPage', () => {
     expect(await screen.findByTestId('saldo-pendiente')).toBeInTheDocument()
   })
 
-  it('Dado el panel del barbero, Cuando abre Mi saldo, Entonces ve las pestañas con Mi saldo activa y Mi agenda deshabilitada', async () => {
+  it('Dado el panel del barbero, Cuando abre Mi saldo, Entonces ve las pestañas con Mi saldo activa y Mi agenda enlazada', async () => {
     simular(saldo)
     abrir()
     await screen.findByTestId('saldo-pendiente')
@@ -154,10 +154,9 @@ describe('SaldoPage', () => {
       'aria-current',
       'page',
     )
-    expect(within(pestanas).queryByRole('link', { name: /Mi agenda/ })).toBeNull()
-    expect(within(pestanas).getByText(/Mi agenda/)).toHaveAttribute(
-      'aria-disabled',
-      'true',
+    expect(within(pestanas).getByRole('link', { name: 'Mi agenda' })).toHaveAttribute(
+      'href',
+      '/barbero/agenda',
     )
   })
 })

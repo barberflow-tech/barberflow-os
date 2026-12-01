@@ -22,7 +22,7 @@ export function AvisoSesionCerrada() {
   if (!visible) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4 print:hidden">
       <div
         role="status"
         className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-lg dark:border-emerald-400/25 dark:bg-[#12261d]"

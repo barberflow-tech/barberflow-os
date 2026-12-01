@@ -61,6 +61,9 @@ INSTALLED_APPS = [
     "apps.barberos",
     "apps.catalogo",
     "apps.citas",
+    "apps.finanzas",
+    "apps.puntajes",
+    "apps.pagos",
     "apps.notificaciones",
 ]
 
@@ -274,3 +277,6 @@ STATIC_URL = "static/"
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Token compartido exclusivamente con el simulador local de abonos.
+PASARELA_WEBHOOK_TOKEN = os.getenv("PASARELA_WEBHOOK_TOKEN", "")

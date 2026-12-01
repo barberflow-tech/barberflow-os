@@ -3,7 +3,7 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
-from django.db import models
+from django.db import models, router, transaction
 
 
 class TsTzRange(models.Func):
@@ -37,10 +37,14 @@ class CitaQuerySet(models.QuerySet):
 class Cita(models.Model):
     class Estado(models.TextChoices):
         PENDING = "PENDING", "Pendiente"
+        AWAITING_DEPOSIT = "AWAITING_DEPOSIT", "En espera de abono"
         CONFIRMED = "CONFIRMED", "Confirmada"
         CANCELLED = "CANCELLED", "Cancelada"
         COMPLETED = "COMPLETED", "Completada"
         NO_SHOW = "NO_SHOW", "No asistio"
+        # HU-11: la cita completada ya cobrada. Estado terminal: solo lo asigna
+        # `finanzas.services.registrar_pago`, junto con la creacion del Pago.
+        PAID = "PAID", "Pagada"
 
     barberia = models.ForeignKey(
         "barberias.Barberia", on_delete=models.PROTECT, related_name="citas"
@@ -132,6 +136,53 @@ class Cita(models.Model):
                 condition=~models.Q(status="CANCELLED"),
             ),
         ]
+
+    def save(
+        self, force_insert=False, force_update=False, using=None, update_fields=None
+    ):
+        # Cancelación y POS escriben desde servicios distintos. Este punto común
+        # cubre también cambios de estado hechos desde Django Admin.
+        from apps.puntajes.services import (
+            CAMPOS_HISTORIAL,
+            ambito_puntuable,
+            recalcular_ambitos,
+        )
+
+        using = using or router.db_for_write(type(self), instance=self)
+        campos = None if update_fields is None else frozenset(update_fields)
+        historial = set(CAMPOS_HISTORIAL) | {
+            "client",
+            "barberia",
+            "affected_by_block",
+        }
+        opciones = {
+            "force_insert": force_insert,
+            "force_update": force_update,
+            "using": using,
+            "update_fields": campos,
+        }
+        actualizacion_ajena = campos is not None and campos.isdisjoint(historial)
+        insercion_sin_evento = self.pk is None and ambito_puntuable(self) is None
+        if actualizacion_ajena or insercion_sin_evento:
+            return super().save(**opciones)
+
+        citas = type(self).objects.using(using).only(*CAMPOS_HISTORIAL)
+        with transaction.atomic(using=using):
+            anterior = None
+            if self.pk is not None and not force_insert:
+                anterior = citas.select_for_update().filter(pk=self.pk).first()
+            super().save(**opciones)
+            actual = citas.get(pk=self.pk)
+            if anterior is None or any(
+                getattr(anterior, campo) != getattr(actual, campo)
+                for campo in CAMPOS_HISTORIAL
+            ):
+                ambitos = {
+                    ambito_puntuable(anterior),
+                    ambito_puntuable(actual),
+                } - {None}
+                if ambitos:
+                    recalcular_ambitos(ambitos, using=using)
 
     def __str__(self) -> str:
         return f"{self.barber} {self.start_at:%Y-%m-%d %H:%M} ({self.status})"

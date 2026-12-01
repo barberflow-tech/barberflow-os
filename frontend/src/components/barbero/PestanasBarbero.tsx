@@ -17,14 +17,9 @@ export function PestanasBarbero() {
       <NavLink to="/barbero/portafolio" className={claseEnlace}>
         Portafolio
       </NavLink>
-      {/* La agenda llega con SCRUM-75: al existir su ruta, pasa a ser un NavLink. */}
-      <span
-        aria-disabled="true"
-        title="Disponible pronto"
-        className={`${base} cursor-not-allowed font-medium text-[#101820]/35 dark:text-[#F7F1E8]/35`}
-      >
-        Mi agenda · pronto
-      </span>
+      <NavLink to="/barbero/agenda" className={claseEnlace}>
+        Mi agenda
+      </NavLink>
       <NavLink to="/barbero/saldo" className={claseEnlace}>
         Mi saldo
       </NavLink>

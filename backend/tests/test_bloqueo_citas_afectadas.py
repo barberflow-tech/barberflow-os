@@ -206,7 +206,13 @@ def test_solo_marca_las_citas_que_se_cruzan_con_el_intervalo(
 
 
 @pytest.mark.parametrize(
-    "estado", [Cita.Estado.CANCELLED, Cita.Estado.COMPLETED, Cita.Estado.NO_SHOW]
+    "estado",
+    [
+        Cita.Estado.CANCELLED,
+        Cita.Estado.COMPLETED,
+        Cita.Estado.NO_SHOW,
+        Cita.Estado.PAID,
+    ],
 )
 def test_no_marca_citas_que_ya_no_estan_vigentes(admin_api, agenda, make_user, estado):
     barbero, servicio, inicio = agenda

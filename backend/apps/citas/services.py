@@ -4,11 +4,12 @@ La logica de negocio vive aqui y no en las views: la view (siguiente paso
 de HU-02) solo traduce HTTP <-> llamadas a este modulo.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.barberias.models import Barberia
@@ -284,6 +285,37 @@ def cancelar_cita(
         cita.save(
             update_fields=["status", "cancelled_at", "late_cancellation", "updated_at"]
         )
+    return cita
+
+
+def citas_asignadas(barbero: Barbero) -> QuerySet[Cita]:
+    return Cita.objects.filter(barber=barbero, barberia_id=barbero.barberia_id)
+
+
+def listar_agenda_barbero(barbero: Barbero, ahora: datetime) -> QuerySet[Cita]:
+    hoy = timezone.localdate(ahora, timezone=ZONA_HORARIA_BARBERIA)
+    medianoche = datetime.combine(hoy, time.min, tzinfo=ZONA_HORARIA_BARBERIA)
+    return (
+        citas_asignadas(barbero)
+        .filter(start_at__gte=medianoche, status__in=ESTADOS_MODIFICABLES)
+        .select_related("client__perfil", "service")
+        .order_by("start_at", "pk")
+    )
+
+
+@transaction.atomic
+def completar_cita_barbero(*, cita_id: int, barbero: Barbero) -> Cita:
+    # La segunda solicitud lee el estado persistido por la primera.
+    cita = citas_asignadas(barbero).select_for_update().filter(pk=cita_id).first()
+    if cita is None:
+        raise CitaNoEncontradaError("La cita no existe.")
+    if cita.status != Cita.Estado.CONFIRMED:
+        raise EstadoCitaInvalidoError("Solo puedes completar citas confirmadas.")
+    if cita.start_at > timezone.now():
+        raise EstadoCitaInvalidoError("La cita todavía no ha empezado.")
+
+    cita.status = Cita.Estado.COMPLETED
+    cita.save(update_fields=["status", "updated_at"])
     return cita
 
 

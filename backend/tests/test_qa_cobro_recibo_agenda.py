@@ -44,10 +44,10 @@ CONTRATO = {
     "efectivo": "CASH",
     "tarjeta": "CARD",
     # Respuesta del pago y del recibo
-    "campo_numero": "receipt_number",
+    "campo_numero": "receipt_code",
     "formato_numero": r"^R-\d{6}$",
     # Modelo de SUB-11-A, solo para contar pagos en la base de datos
-    "modelo_pago": "apps.pagos.models.Pago",
+    "modelo_pago": "apps.finanzas.models.Pago",
 }
 
 PRECIO = Decimal("30000.00")
@@ -325,18 +325,18 @@ def test_recibo_trae_todos_los_datos_del_diseno(escenario):
     datos = recibo(admin, pago["id"]).json()
 
     for campo in (
-        "barberia",
+        "barberia_name",
         CONTRATO["campo_numero"],
-        "date",
-        "client",
-        "service",
-        "barber",
+        "paid_at",
+        "client_name",
+        "service_name",
+        "barber_name",
         "amount",
         CONTRATO["campo_metodo"],
     ):
         assert campo in datos, f"falta {campo} en el recibo"
-    assert datos["service"] == "Corte Clasico"
-    assert datos["barber"] == "Thiago"
+    assert datos["service_name"] == "Corte Clasico"
+    assert datos["barber_name"] == "Thiago"
 
 
 def test_recibo_de_visitante_sin_cuenta_usa_el_nombre_de_contacto(escenario):
@@ -347,7 +347,7 @@ def test_recibo_de_visitante_sin_cuenta_usa_el_nombre_de_contacto(escenario):
 
     datos = recibo(admin, pago.json()["id"]).json()
 
-    assert datos["client"] == "Pedro Gomez"
+    assert datos["client_name"] == "Pedro Gomez"
 
 
 def test_el_cliente_ve_su_recibo_pero_no_el_de_otro(escenario, make_user):

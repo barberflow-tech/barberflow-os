@@ -17,15 +17,17 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.barberias.models import barberia_de
+from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.usuarios.models import Rol, rol_de
-from apps.usuarios.permissions import HasRole
+from apps.usuarios.permissions import HasRole, SoloBarbero
 
 from . import services
 from .models import BloqueoAgenda, Cita
 from .serializers import (
     BloqueoAgendaSerializer,
+    CitaAgendaBarberoSerializer,
     CitaCanceladaSerializer,
     CitaHistorialSerializer,
     CitaPerfilSerializer,
@@ -383,3 +385,35 @@ class BloqueoAgendaDetalleView(GestionBloqueosView):
         bloqueo = get_object_or_404(BloqueoAgenda, pk=pk, barber__barberia=barberia)
         bloqueo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CitasAsignadasView(APIView):
+    permission_classes = [SoloBarbero]
+
+    def barbero_asignado(self, usuario) -> Barbero:
+        barbero = barbero_de(usuario)
+        barberia = barberia_de(usuario)
+        if barbero is None or barberia is None or barbero.barberia_id != barberia.pk:
+            raise PermissionDenied("Tu cuenta no está vinculada a un barbero activo.")
+        return barbero
+
+
+class AgendaBarberoView(CitasAsignadasView):
+    def get(self, request):
+        barbero = self.barbero_asignado(request.user)
+        ahora = timezone.now()
+        citas = services.listar_agenda_barbero(barbero, ahora)
+        datos = CitaAgendaBarberoSerializer(citas, many=True, context={"ahora": ahora})
+        return Response(datos.data)
+
+
+class CompletarCitaBarberoView(CitasAsignadasView):
+    def post(self, request, cita_id: int):
+        barbero = self.barbero_asignado(request.user)
+        try:
+            cita = services.completar_cita_barbero(cita_id=cita_id, barbero=barbero)
+        except services.CitaNoEncontradaError as exc:
+            raise NotFound(str(exc)) from exc
+        except services.EstadoCitaInvalidoError as exc:
+            raise CitaNoModificable(str(exc)) from exc
+        return Response({"id": cita.pk, "status": cita.status})

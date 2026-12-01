@@ -2,7 +2,7 @@ import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { Dropzone } from './Dropzone'
@@ -25,6 +25,7 @@ export interface ServicioOpcion {
 }
 
 interface GaleriaPortafolioProps {
+  enlaceAgenda?: ReactNode
   fotos: FotoPortafolio[]
   cargando?: boolean
   error?: string | null
@@ -38,6 +39,7 @@ interface GaleriaPortafolioProps {
 }
 
 export function GaleriaPortafolio({
+  enlaceAgenda,
   fotos,
   cargando = false,
   error = null,
@@ -75,7 +77,8 @@ export function GaleriaPortafolio({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            {enlaceAgenda}
             <button
               type="button"
               onClick={() => void logout()}

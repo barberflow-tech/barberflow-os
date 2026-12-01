@@ -15,6 +15,7 @@ import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
+import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
 
 export function App() {
@@ -30,6 +31,7 @@ export function App() {
 
         <Route element={<RoleGuard allowedRoles={['admin', 'barbero', 'cliente']} />}>
           <Route path="/bienvenida" element={<BienvenidaPage />} />
+          <Route path="/recibo/:id" element={<ReciboPage />} />
         </Route>
 
         <Route element={<RoleGuard allowedRoles={['cliente']} />}>

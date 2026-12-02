@@ -1,4 +1,11 @@
-import { CalendarPlus, Scissors, UserCog, Users, type LucideIcon } from 'lucide-react'
+import {
+  CalendarPlus,
+  Receipt,
+  Scissors,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { BloqueosManager } from '@/components/admin/BloqueosManager' // 1. Nuevo import
@@ -22,6 +29,12 @@ const secciones: { to: string; titulo: string; detalle: string; icono: LucideIco
       titulo: 'Usuarios y roles',
       detalle: 'Asigna quién administra, quién es barbero y quién es cliente.',
       icono: UserCog,
+    },
+    {
+      to: '/admin/caja',
+      titulo: 'Caja',
+      detalle: 'Cobra los servicios finalizados y consulta el historial de cobros.',
+      icono: Receipt,
     },
     {
       to: '/reservar',

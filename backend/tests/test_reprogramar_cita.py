@@ -220,7 +220,7 @@ def test_liberar_franja_anterior_al_reprogramar(
         servicio_id=servicio.pk,
         inicio=inicio_anterior,
     )
-    assert reservada.status == Cita.Estado.PENDING
+    assert reservada.status == Cita.Estado.CONFIRMED
 
 
 @pytest.mark.django_db

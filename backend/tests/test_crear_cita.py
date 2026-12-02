@@ -67,14 +67,14 @@ def reservar(cliente, barbero, servicio, inicio, barberia=None):
 
 
 @pytest.mark.django_db
-def test_reserva_valida_crea_cita_pending(cliente, barbero, servicio, inicio):
+def test_reserva_valida_crea_cita_confirmada(cliente, barbero, servicio, inicio):
     # Dado un payload de reserva valido
     # Cuando se crea la cita dentro de la transaccion
     cita = reservar(cliente, barbero, servicio, inicio)
 
-    # Entonces queda guardada en estado PENDING con su ID
+    # Entonces queda guardada y confirmada con su ID
     guardada = Cita.objects.get(pk=cita.pk)
-    assert guardada.status == Cita.Estado.PENDING
+    assert guardada.status == Cita.Estado.CONFIRMED
     assert guardada.end_at == inicio + timedelta(minutes=30)
     assert guardada.price == Decimal("25000.00")
     assert guardada.client == cliente
@@ -116,8 +116,8 @@ def test_bloquea_la_fila_del_barbero(cliente, barbero, servicio, inicio):
         reservar(cliente, barbero, servicio, inicio)
 
     bloqueos = [q["sql"] for q in ctx.captured_queries if "FOR UPDATE" in q["sql"]]
-    assert len(bloqueos) == 1
-    assert '"barberos_barbero"' in bloqueos[0]
+    # El primero es el del puntaje del cliente; el del barbero es el de la agenda.
+    assert sum('"barberos_barbero"' in sql for sql in bloqueos) == 1
 
 
 @pytest.mark.django_db

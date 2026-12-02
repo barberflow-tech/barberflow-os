@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from apps.barberias.models import Barberia
@@ -313,12 +313,22 @@ def citas_asignadas(barbero: Barbero) -> QuerySet[Cita]:
     return Cita.objects.filter(barber=barbero, barberia_id=barbero.barberia_id)
 
 
-def listar_agenda_barbero(barbero: Barbero, ahora: datetime) -> QuerySet[Cita]:
+def listar_agenda_barbero(
+    barbero: Barbero, ahora: datetime, *, incluir_sin_cerrar: bool = False
+) -> QuerySet[Cita]:
+    """Citas pendientes o confirmadas de hoy en adelante.
+
+    Con `incluir_sin_cerrar` suma las confirmadas de días anteriores: si no se
+    muestran, nadie puede completarlas ni cobrarlas.
+    """
     hoy = timezone.localdate(ahora, timezone=ZONA_HORARIA_BARBERIA)
     medianoche = datetime.combine(hoy, time.min, tzinfo=ZONA_HORARIA_BARBERIA)
+    visibles = Q(start_at__gte=medianoche, status__in=ESTADOS_MODIFICABLES)
+    if incluir_sin_cerrar:
+        visibles |= Q(start_at__lt=medianoche, status=Cita.Estado.CONFIRMED)
     return (
         citas_asignadas(barbero)
-        .filter(start_at__gte=medianoche, status__in=ESTADOS_MODIFICABLES)
+        .filter(visibles)
         .select_related("client__perfil", "service")
         .order_by("start_at", "pk")
     )

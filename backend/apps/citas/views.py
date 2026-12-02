@@ -402,7 +402,11 @@ class AgendaBarberoView(CitasAsignadasView):
     def get(self, request):
         barbero = self.barbero_asignado(request.user)
         ahora = timezone.now()
-        citas = services.listar_agenda_barbero(barbero, ahora)
+        citas = services.listar_agenda_barbero(
+            barbero,
+            ahora,
+            incluir_sin_cerrar=request.query_params.get("include_overdue") == "1",
+        )
         datos = CitaAgendaBarberoSerializer(citas, many=True, context={"ahora": ahora})
         return Response(datos.data)
 

@@ -72,6 +72,22 @@ def test_agenda_ordena_citas_pendientes_desde_medianoche_local(agenda):
     assert filas[0]["phone"] == "3001234567"
 
 
+def test_puede_pedir_las_confirmadas_sin_cerrar_de_dias_anteriores(agenda):
+    # Dado citas de ayer: una confirmada, una pendiente y una ya completada.
+    sin_cerrar = agendar(agenda, -1)
+    agendar(agenda, -2, Cita.Estado.PENDING)
+    agendar(agenda, -3, Cita.Estado.COMPLETED)
+    hoy = agendar(agenda, 1)
+
+    # Cuando pide la agenda con las vencidas, entonces solo suma la confirmada,
+    # y la puede completar. Sin pedirlas, la agenda no cambia.
+    filas = agenda.api.get(AGENDA, {"include_overdue": "1"}).json()
+    assert [fila["id"] for fila in filas] == [sin_cerrar.pk, hoy.pk]
+    assert filas[0]["can_complete"] is True
+    assert [fila["id"] for fila in agenda.api.get(AGENDA).json()] == [hoy.pk]
+    assert agenda.api.post(completar(sin_cerrar)).status_code == 200
+
+
 def test_completar_cita_en_el_inicio_real_la_entrega_al_pos(agenda):
     # Dado una cita confirmada que empieza exactamente ahora.
     cita = agendar(agenda, 0)

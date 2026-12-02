@@ -73,7 +73,7 @@ export function GaleriaPortafolio({
                 BARBERFLOW
               </p>
               <p className="text-[0.65rem] tracking-[0.22em] text-[#101820]/55 dark:text-white/45 uppercase">
-                OS · Cali
+                OS · Popayán
               </p>
             </div>
           </div>
@@ -113,7 +113,7 @@ export function GaleriaPortafolio({
           <div className="max-w-xs border-l border-[#101820]/15 dark:border-white/15 pl-5">
             <p className="text-sm leading-6 text-[#101820]/55 dark:text-white/55">
               Una selección de cortes, texturas y acabados creados por nuestro equipo en
-              Cali.
+              Popayán.
             </p>
             <p className="mt-3 text-xs font-medium tracking-[0.14em] text-[#101820]/55 dark:text-white/40 uppercase">
               {fotos.length} {fotos.length === 1 ? 'fotografía' : 'fotografías'}

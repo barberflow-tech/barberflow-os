@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { completarCita, listarAgenda, type CitaAgenda } from '@/lib/agendaBarberoApi'
+import { useAuthStore } from '@/stores/useAuthStore'
 
 const fecha = new Intl.DateTimeFormat('es-CO', {
   dateStyle: 'medium',
@@ -18,6 +19,7 @@ export function AgendaBarberoPage() {
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState<number | null>(null)
   const enviando = useRef(false)
+  const logout = useAuthStore((state) => state.logout)
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -64,9 +66,18 @@ export function AgendaBarberoPage() {
     <main className="min-h-screen bg-[#FAFAF8] font-[Inter_Variable] text-[#101820] dark:bg-[#101820] dark:text-[#F7F1E8]">
       <div aria-hidden="true" className="bf-poste h-[18px]" />
       <section className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
-        <Link to="/barbero/portafolio" className="text-sm font-semibold underline">
-          Mi portafolio
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Link to="/barbero/portafolio" className="text-sm font-semibold underline">
+            Mi portafolio
+          </Link>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="rounded-full border border-current px-4 py-2 text-sm font-semibold"
+          >
+            Cerrar sesión
+          </button>
+        </div>
         <div className="my-6 flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-['Barlow_Condensed'] text-5xl font-bold uppercase">
             Mi agenda

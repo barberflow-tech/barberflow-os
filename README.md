@@ -304,6 +304,7 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `GET /api/v1/appointments/mine` | 401 | 403 | Citas pendientes propias en su barbería | 403 |
 | `POST /api/v1/appointments/{id}/complete` | 401 | 403 | Cita propia confirmada que ya inició | 403 |
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
+| `PATCH /api/v1/barbers/{id}/commission` | 401 | 403 | 403 | Barbero de su barbería activa |
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
 | `GET /api/v1/scores/me` | 401 | Puntaje e historial propios | 403 | 403 |
 | `GET /api/v1/scores/clients` | 401 | 403 | 403 | Clientes de la barbería de su membresía activa |

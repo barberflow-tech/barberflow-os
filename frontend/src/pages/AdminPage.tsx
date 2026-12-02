@@ -1,4 +1,5 @@
 import {
+  Award,
   CalendarPlus,
   Receipt,
   Scissors,
@@ -12,6 +13,12 @@ import { BloqueosManager } from '@/components/admin/BloqueosManager' // 1. Nuevo
 
 const secciones: { to: string; titulo: string; detalle: string; icono: LucideIcon }[] =
   [
+    {
+      to: '/admin/puntajes',
+      titulo: 'Puntajes',
+      detalle: 'Consulta el riesgo de los clientes y la reputación de los barberos.',
+      icono: Award,
+    },
     {
       to: '/admin/servicios',
       titulo: 'Catálogo de servicios',

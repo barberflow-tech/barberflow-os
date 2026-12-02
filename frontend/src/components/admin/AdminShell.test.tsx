@@ -35,14 +35,21 @@ describe('AdminShell: menú del administrador', () => {
     expect(within(menu).queryByRole('link', { name: 'Servicios' })).toBeNull()
   })
 
-  it('Dado un admin, Cuando ve el menú, Entonces tiene Panel, Caja, Horarios, Usuarios y Mi perfil', () => {
+  it('Dado un admin, Cuando ve el menú, Entonces tiene Panel, Caja, Horarios, Puntajes, Usuarios y Mi perfil', () => {
     renderShell()
 
     const menu = screen.getByRole('navigation', { name: /secciones del panel/i })
     const etiquetas = within(menu)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(etiquetas).toEqual(['Panel', 'Caja', 'Horarios', 'Usuarios', 'Mi perfil'])
+    expect(etiquetas).toEqual([
+      'Panel',
+      'Caja',
+      'Horarios',
+      'Puntajes',
+      'Usuarios',
+      'Mi perfil',
+    ])
     expect(within(menu).getByRole('link', { name: 'Mi perfil' })).toHaveAttribute(
       'href',
       '/admin/perfil',

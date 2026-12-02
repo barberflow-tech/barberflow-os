@@ -14,6 +14,7 @@ import { ModalReprogramar } from '@/components/perfil/ModalReprogramar'
 import { cancelacionSeraTardia, textoHoras } from '@/components/perfil/reglas'
 import { TarjetaCita } from '@/components/perfil/TarjetaCita'
 import { TarjetaCitaCancelada } from '@/components/perfil/TarjetaCitaCancelada'
+import { BloqueMiPuntaje } from '@/components/puntajes/BloqueMiPuntaje'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { periodoSegunHora, primerNombre, saludoSegunHora } from '@/lib/saludo'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -135,6 +136,8 @@ export function PerfilPage() {
               Nueva reserva
             </Link>
           </header>
+
+          <BloqueMiPuntaje />
 
           <div
             role="tablist"

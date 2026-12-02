@@ -1,75 +1,117 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthStore } from '@/stores/useAuthStore'
 import { PanelNominaAdmin } from './PanelNominaAdmin'
 
-describe('SUB-12-C Nómina del administrador', () => {
-  it('guarda el porcentaje de un barbero en 45 e informa que solo afecta pagos futuros', () => {
-    render(
-      <PanelNominaAdmin
-        barberosIniciales={[
-          {
-            id: 'b1',
-            nombre: 'Thiago',
-            porcentajeComision: 40,
-            saldoPendiente: 20000,
-            totalPeriodo: 50000,
-            numeroServicios: 1,
-          },
-        ]}
-      />,
-    )
+const json = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status })
 
-    const inputPorcentaje = screen.getByLabelText(/porcentaje de thiago/i)
-    fireEvent.change(inputPorcentaje, { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: /guardar/i }))
+const thiago = {
+  barber_id: 1,
+  name: 'Thiago',
+  commission_percent: '40.00',
+  pending_balance: '20000',
+  period_total: '20000',
+  services_count: 2,
+}
 
-    expect(inputPorcentaje).toHaveValue(45)
-    expect(screen.getByText(/45\s*%.*pagos futuros/i)).toBeInTheDocument()
+const comision = (id: number, servicio: string, monto: number) => ({
+  id,
+  date: '2026-11-28',
+  service_name: servicio,
+  client_name: 'Carlos',
+  base_amount: monto * 2.5,
+  percent: '40.00',
+  amount: monto,
+})
+
+function simular(nomina = () => json([thiago])) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+    const ruta = String(url).split('/api/v1')[1]
+    if (init?.method === 'PATCH')
+      return Promise.resolve(json({ commission_percent: '45.00' }))
+    if (ruta.startsWith('/payroll/1/commissions'))
+      return Promise.resolve(
+        json([comision(1, 'Corte', 12000), comision(2, 'Barba', 8000)]),
+      )
+    return Promise.resolve(nomina())
+  })
+}
+
+describe('SCRUM-83 Nómina del administrador', () => {
+  beforeEach(() => useAuthStore.setState({ accessToken: 'tok' }))
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
-  it('muestra cada comisión al abrir el detalle y coincide con el saldo pendiente', () => {
-    const comisionesThiago = [
-      {
-        id: 'com-1',
-        fecha: '2026-11-28',
-        servicio: 'Corte Clásico',
-        cliente: 'Carlos',
-        base: 30000,
-        porcentaje: 40,
-        monto: 12000,
-      },
-      {
-        id: 'com-2',
-        fecha: '2026-11-29',
-        servicio: 'Barba',
-        cliente: 'Mateo',
-        base: 20000,
-        porcentaje: 40,
-        monto: 8000,
-      },
-    ]
-    const sumaComisiones = comisionesThiago.reduce((acc, c) => acc + c.monto, 0)
+  it('Dado un porcentaje de 45, Cuando lo guarda, Entonces lo envía a la API con la sesión', async () => {
+    const fetch = simular()
+    render(<PanelNominaAdmin />)
 
-    render(
-      <PanelNominaAdmin
-        barberosIniciales={[
-          {
-            id: 'b1',
-            nombre: 'Thiago',
-            porcentajeComision: 40,
-            saldoPendiente: sumaComisiones,
-            totalPeriodo: 50000,
-            numeroServicios: 2,
-          },
-        ]}
-        comisionesPorBarbero={{ b1: comisionesThiago }}
-      />,
+    fireEvent.change(await screen.findByLabelText('Porcentaje de Thiago'), {
+      target: { value: '45' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /guardar porcentaje/i }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('45 %')
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/v1\/barbers\/1\/commission$/),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ commission_percent: 45 }),
+        headers: expect.objectContaining({ Authorization: 'Bearer tok' }),
+      }),
     )
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: /ver detalle/i }))
+  it.each(['', '101', '10.555'])(
+    'Dado el porcentaje «%s», Cuando intenta guardarlo, Entonces no se envía',
+    async (valor) => {
+      const fetch = simular()
+      render(<PanelNominaAdmin />)
 
-    expect(screen.getByText('Corte Clásico')).toBeInTheDocument()
+      fireEvent.change(await screen.findByLabelText('Porcentaje de Thiago'), {
+        target: { value: valor },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /guardar porcentaje/i }))
+
+      expect(screen.getByRole('alert')).toHaveTextContent('entre 0 y 100')
+      expect(fetch).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('Dado un barbero con pagos, Cuando abre el detalle, Entonces la suma coincide con el saldo', async () => {
+    simular()
+    render(<PanelNominaAdmin />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /ver detalle/i }))
+
+    expect(await screen.findByText('Corte')).toBeInTheDocument()
     expect(screen.getByText('Barba')).toBeInTheDocument()
-    expect(screen.getAllByText('$20.000').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/total:/i)).toHaveTextContent(/20\.000/)
+  })
+
+  it('Dado un rango, Cuando se elige la fecha inicial, Entonces se envía como filtro', async () => {
+    const fetch = simular()
+    render(<PanelNominaAdmin />)
+
+    fireEvent.change(screen.getByLabelText(/desde/i), {
+      target: { value: '2026-11-01' },
+    })
+
+    expect(await screen.findByText('Thiago')).toBeInTheDocument()
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/payroll\?from=2026-11-01$/),
+      expect.anything(),
+    )
+  })
+
+  it('Dado que falta el endpoint, Cuando abre Nómina, Entonces lo avisa', async () => {
+    simular(() => json({}, 404))
+    render(<PanelNominaAdmin />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /aún no está disponible/i,
+    )
   })
 })

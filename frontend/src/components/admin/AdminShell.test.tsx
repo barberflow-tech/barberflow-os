@@ -8,7 +8,7 @@ function renderShell() {
   return render(
     <MemoryRouter initialEntries={['/admin']}>
       <AdminShell>
-        <div>Contenido de prueba</div>
+        <p>contenido</p>
       </AdminShell>
     </MemoryRouter>,
   )
@@ -17,12 +17,14 @@ function renderShell() {
 describe('AdminShell: menú del administrador', () => {
   beforeEach(() => {
     useAuthStore.setState({
+      accessToken: 'tok',
       user: {
-        id: 1,
+        id: 2,
         email: 'admin@barberflow.test',
         role: 'admin',
+        fullName: 'Ana Admin',
       },
-      accessToken: 'token-admin',
+      isHydrating: false,
     })
   })
 

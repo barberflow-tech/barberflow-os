@@ -10,21 +10,20 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AdminShell } from '@/components/admin/AdminShell'
-import { BloqueosManager } from '@/components/admin/BloqueosManager'
+import { BloqueosManager } from '@/components/admin/BloqueosManager' // 1. Nuevo import
 
 const secciones: { to: string; titulo: string; detalle: string; icono: LucideIcon }[] =
   [
     {
       to: '/admin/nomina',
       titulo: 'Nómina',
-      detalle:
-        'Configura porcentajes de comisión, saldos pendientes y detalle por barbero.',
+      detalle: 'Porcentajes de comisión, saldos pendientes y detalle por barbero.',
       icono: Banknote,
     },
     {
       to: '/admin/puntajes',
       titulo: 'Puntajes',
-      detalle: 'Consulta puntajes y niveles de clientes y reputación de barberos.',
+      detalle: 'Consulta el riesgo de los clientes y la reputación de los barberos.',
       icono: Award,
     },
     {
@@ -93,6 +92,7 @@ export function AdminPage() {
         ))}
       </ul>
 
+      {/* 2. Aquí renderizamos el nuevo gestor de bloqueos con una línea separadora */}
       <div className="mt-16 pt-10 border-t border-app-fg/10">
         <BloqueosManager />
       </div>

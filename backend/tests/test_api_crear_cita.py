@@ -72,18 +72,18 @@ def payload(barbero, servicio, inicio):
 
 
 @pytest.mark.django_db
-def test_payload_valido_crea_cita_pending_y_retorna_201(api, cliente, payload):
+def test_payload_valido_crea_cita_confirmada_y_retorna_201(api, cliente, payload):
     # Dado un payload de reserva valido
     # Cuando se envia POST /api/v1/appointments
     response = api.post(URL, payload, format="json")
 
-    # Entonces se crea la cita PENDING y se retorna 201 con su ID
+    # Entonces se crea la cita confirmada y se retorna 201 con su ID
     assert response.status_code == 201
     cita = Cita.objects.get(pk=response.data["id"])
-    assert cita.status == Cita.Estado.PENDING
+    assert cita.status == Cita.Estado.CONFIRMED
     assert cita.client == cliente
     assert cita.barberia == cliente.membresia.barberia
-    assert response.data["status"] == "PENDING"
+    assert response.data["status"] == "CONFIRMED"
 
 
 @pytest.mark.django_db

@@ -167,7 +167,7 @@ def test_liberar_franja_al_cancelar_permite_reservarla_de_nuevo(
         servicio_id=servicio.pk,
         inicio=inicio,
     )
-    assert nueva.status == Cita.Estado.PENDING
+    assert nueva.status == Cita.Estado.CONFIRMED
 
 
 @pytest.mark.django_db

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { BarberosManager } from '@/components/admin/BarberosManager'
 import { HorariosManager } from '@/components/admin/HorariosManager'
 import { RolesManager } from '@/components/admin/RolesManager'
@@ -7,14 +7,19 @@ import { RoleGuard } from '@/components/auth/RoleGuard'
 import { AvisoSesionCerrada } from '@/components/layout/AvisoSesionCerrada'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import AdminPage from '@/pages/AdminPage'
+import { AgendaBarberoPage } from '@/pages/AgendaBarberoPage'
 import BienvenidaPage from '@/pages/BienvenidaPage'
+import CajaPage from '@/pages/CajaPage'
 import DevCalendarioPage from '@/pages/DevCalendarioPage'
 import InicioPage from '@/pages/InicioPage'
 import LoginPage from '@/pages/LoginPage'
 import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
+import NominaAdminPage from '@/pages/NominaAdminPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
+import PuntajesAdminPage from '@/pages/PuntajesAdminPage'
+import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
 
 export function App() {
@@ -30,6 +35,7 @@ export function App() {
 
         <Route element={<RoleGuard allowedRoles={['admin', 'barbero', 'cliente']} />}>
           <Route path="/bienvenida" element={<BienvenidaPage />} />
+          <Route path="/recibo/:id" element={<ReciboPage />} />
         </Route>
 
         <Route element={<RoleGuard allowedRoles={['cliente']} />}>
@@ -37,12 +43,27 @@ export function App() {
         </Route>
 
         <Route element={<RoleGuard allowedRoles={['barbero']} />}>
-          <Route path="/barbero/portafolio" element={<PortafolioPage />} />
+          <Route path="/barbero/agenda" element={<AgendaBarberoPage />} />
+          <Route
+            path="/barbero/portafolio"
+            element={
+              <PortafolioPage
+                enlaceAgenda={
+                  <Link to="/barbero/agenda" className="font-semibold underline">
+                    Mi agenda
+                  </Link>
+                }
+              />
+            }
+          />
         </Route>
 
         {/* Rutas exclusivas de Administrador */}
         <Route element={<RoleGuard allowedRoles={['admin']} />}>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/caja" element={<CajaPage />} />
+          <Route path="/admin/nomina" element={<NominaAdminPage />} />
+          <Route path="/admin/puntajes" element={<PuntajesAdminPage />} />
           <Route path="/admin/servicios" element={<ServicesManager />} />
           <Route path="/admin/barberos" element={<BarberosManager />} />
           <Route path="/admin/horarios" element={<HorariosManager />} />

@@ -8,11 +8,13 @@ import { botonPrimario, titulo } from '@/components/booking/wizard/estilos'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
 import { AvisoCita, type Aviso } from '@/components/perfil/AvisoCita'
+import { CitasPagadas } from '@/components/perfil/CitasPagadas'
 import { ModalCancelar } from '@/components/perfil/ModalCancelar'
 import { ModalReprogramar } from '@/components/perfil/ModalReprogramar'
 import { cancelacionSeraTardia, textoHoras } from '@/components/perfil/reglas'
 import { TarjetaCita } from '@/components/perfil/TarjetaCita'
 import { TarjetaCitaCancelada } from '@/components/perfil/TarjetaCitaCancelada'
+import { BloqueMiPuntaje } from '@/components/puntajes/BloqueMiPuntaje'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { periodoSegunHora, primerNombre, saludoSegunHora } from '@/lib/saludo'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -32,13 +34,14 @@ export function PerfilPage() {
     cancelarCita,
     reprogramarCita,
   } = useCitasStore()
-  const [vista, setVista] = useState<'proximas' | 'canceladas'>('proximas')
+  const [vista, setVista] = useState<'proximas' | 'pagadas' | 'canceladas'>('proximas')
 
   const [aReprogramar, setAReprogramar] = useState<CitaConfirmada | null>(null)
   const [aCancelar, setACancelar] = useState<CitaConfirmada | null>(null)
   const [cancelando, setCancelando] = useState(false)
   const [errorCancelar, setErrorCancelar] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  const [versionPuntaje, setVersionPuntaje] = useState(0)
   // Un solo «ahora» por render para que todas las tarjetas concuerden.
   const [ahora, setAhora] = useState(() => Date.now())
 
@@ -58,7 +61,7 @@ export function PerfilPage() {
     return () => clearInterval(id)
   }, [])
 
-  function abrirVista(nueva: 'proximas' | 'canceladas') {
+  function abrirVista(nueva: typeof vista) {
     setVista(nueva)
     if (nueva === 'canceladas') void fetchCanceladas()
   }
@@ -69,6 +72,7 @@ export function PerfilPage() {
     setErrorCancelar(null)
     try {
       const { tardia } = await cancelarCita(aCancelar.id)
+      setVersionPuntaje((version) => version + 1)
       setAviso({
         tipo: 'exito',
         titulo: 'Cita cancelada',
@@ -135,6 +139,8 @@ export function PerfilPage() {
             </Link>
           </header>
 
+          <BloqueMiPuntaje version={versionPuntaje} />
+
           <div
             role="tablist"
             aria-label="Tus citas"
@@ -143,6 +149,7 @@ export function PerfilPage() {
             {(
               [
                 ['proximas', 'Próximas'],
+                ['pagadas', 'Pagadas'],
                 ['canceladas', 'Canceladas'],
               ] as const
             ).map(([id, texto]) => (
@@ -164,6 +171,8 @@ export function PerfilPage() {
           </div>
 
           {aviso && <AvisoCita aviso={aviso} onCerrar={() => setAviso(null)} />}
+
+          {vista === 'pagadas' && <CitasPagadas />}
 
           {vista === 'canceladas' && (
             <>

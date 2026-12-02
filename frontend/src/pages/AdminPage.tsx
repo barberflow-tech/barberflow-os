@@ -1,10 +1,31 @@
-import { CalendarPlus, Scissors, UserCog, Users, type LucideIcon } from 'lucide-react'
+import {
+  Award,
+  Banknote,
+  CalendarPlus,
+  Receipt,
+  Scissors,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AdminShell } from '@/components/admin/AdminShell'
 import { BloqueosManager } from '@/components/admin/BloqueosManager' // 1. Nuevo import
 
 const secciones: { to: string; titulo: string; detalle: string; icono: LucideIcon }[] =
   [
+    {
+      to: '/admin/nomina',
+      titulo: 'Nómina',
+      detalle: 'Porcentajes de comisión, saldos pendientes y detalle por barbero.',
+      icono: Banknote,
+    },
+    {
+      to: '/admin/puntajes',
+      titulo: 'Puntajes',
+      detalle: 'Consulta el riesgo de los clientes y la reputación de los barberos.',
+      icono: Award,
+    },
     {
       to: '/admin/servicios',
       titulo: 'Catálogo de servicios',
@@ -22,6 +43,12 @@ const secciones: { to: string; titulo: string; detalle: string; icono: LucideIco
       titulo: 'Usuarios y roles',
       detalle: 'Asigna quién administra, quién es barbero y quién es cliente.',
       icono: UserCog,
+    },
+    {
+      to: '/admin/caja',
+      titulo: 'Caja',
+      detalle: 'Cobra los servicios finalizados y consulta el historial de cobros.',
+      icono: Receipt,
     },
     {
       to: '/reservar',

@@ -4,11 +4,12 @@ La logica de negocio vive aqui y no en las views: la view (siguiente paso
 de HU-02) solo traduce HTTP <-> llamadas a este modulo.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.barberias.models import Barberia
@@ -22,10 +23,13 @@ from apps.barberos.models import Barbero
 from apps.catalogo.models import Servicio
 from apps.notificaciones.models import EmailDelivery
 from apps.notificaciones.services import send_notification_email
+from apps.puntajes.services import recalcular_puntaje_cliente
 
 from .models import BloqueoAgenda, Cita
 
 RESTRICCION_SOLAPAMIENTO = "cita_sin_solapamiento_por_barbero"
+# Hasta este puntaje de riesgo la reserva se confirma sola (SmartGuard).
+RIESGO_MAXIMO_SIN_CONFIRMACION = 30
 
 # HU-03: con la antelacion minima o menos una cancelacion es tardia (HU-19) y la
 # reprogramacion no se permite. "Mas de N h" es estricto: N h justas no basta.
@@ -85,7 +89,11 @@ def crear_cita(
     contacto_nombre: str = "",
     contacto_celular: str = "",
 ) -> Cita:
-    """Crea una cita en estado PENDING de forma atomica (HU-02).
+    """Crea una cita de forma atomica (HU-02).
+
+    Queda CONFIRMED si el cliente tiene un riesgo de 30 o menos o es un
+    visitante sin cuenta; con mas riesgo queda PENDING hasta que pueda exigirse
+    el abono (SCRUM-92).
 
     Bloquea la fila del barbero con SELECT ... FOR UPDATE, de modo que las
     reservas concurrentes de un mismo barbero se ejecutan de una en una, y
@@ -105,6 +113,8 @@ def crear_cita(
         raise HorarioInvalidoError("La hora de inicio debe incluir zona horaria.")
     if inicio <= timezone.now():
         raise HorarioInvalidoError("La cita debe ser en el futuro.")
+
+    estado = _estado_inicial(cliente)
 
     try:
         with transaction.atomic():
@@ -143,7 +153,7 @@ def crear_cita(
                 service=servicio,
                 start_at=inicio,
                 end_at=fin,
-                status=Cita.Estado.PENDING,
+                status=estado,
                 price=servicio.price,
             )
     except IntegrityError as exc:
@@ -153,6 +163,18 @@ def crear_cita(
                 "La franja seleccionada ya no esta disponible."
             ) from exc
         raise
+
+
+def _estado_inicial(cliente) -> str:
+    """Estado de una reserva nueva segun el riesgo del cliente.
+
+    Se calcula antes de bloquear al barbero para no cruzar bloqueos de filas.
+    """
+    if cliente is not None:
+        puntaje, _ = recalcular_puntaje_cliente(cliente.pk)
+        if puntaje.valor > RIESGO_MAXIMO_SIN_CONFIRMACION:
+            return Cita.Estado.PENDING
+    return Cita.Estado.CONFIRMED
 
 
 def _restriccion_violada(exc: IntegrityError) -> str | None:
@@ -284,6 +306,37 @@ def cancelar_cita(
         cita.save(
             update_fields=["status", "cancelled_at", "late_cancellation", "updated_at"]
         )
+    return cita
+
+
+def citas_asignadas(barbero: Barbero) -> QuerySet[Cita]:
+    return Cita.objects.filter(barber=barbero, barberia_id=barbero.barberia_id)
+
+
+def listar_agenda_barbero(barbero: Barbero, ahora: datetime) -> QuerySet[Cita]:
+    hoy = timezone.localdate(ahora, timezone=ZONA_HORARIA_BARBERIA)
+    medianoche = datetime.combine(hoy, time.min, tzinfo=ZONA_HORARIA_BARBERIA)
+    return (
+        citas_asignadas(barbero)
+        .filter(start_at__gte=medianoche, status__in=ESTADOS_MODIFICABLES)
+        .select_related("client__perfil", "service")
+        .order_by("start_at", "pk")
+    )
+
+
+@transaction.atomic
+def completar_cita_barbero(*, cita_id: int, barbero: Barbero) -> Cita:
+    # La segunda solicitud lee el estado persistido por la primera.
+    cita = citas_asignadas(barbero).select_for_update().filter(pk=cita_id).first()
+    if cita is None:
+        raise CitaNoEncontradaError("La cita no existe.")
+    if cita.status != Cita.Estado.CONFIRMED:
+        raise EstadoCitaInvalidoError("Solo puedes completar citas confirmadas.")
+    if cita.start_at > timezone.now():
+        raise EstadoCitaInvalidoError("La cita todavía no ha empezado.")
+
+    cita.status = Cita.Estado.COMPLETED
+    cita.save(update_fields=["status", "updated_at"])
     return cita
 
 

@@ -7,6 +7,13 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useCitasStore } from '@/stores/useCitasStore'
 import { PerfilPage } from './PerfilPage'
 
+// El bloque «Mi puntaje» tiene sus propias pruebas; aquí no debe pedir datos.
+vi.mock('@/components/puntajes/BloqueMiPuntaje', () => ({
+  BloqueMiPuntaje: ({ version }: { version: number }) => (
+    <p data-testid="version-puntaje">{version}</p>
+  ),
+}))
+
 vi.mock('@/lib/reservaApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/reservaApi')>()
   return {
@@ -355,6 +362,8 @@ describe('PerfilPage: gestionar mis citas (HU-03)', () => {
     const aviso = await screen.findByRole('status')
     expect(aviso).toHaveTextContent(/cita cancelada/i)
     expect(aviso).toHaveTextContent(/cancelación tardía/i)
+    // El puntaje cambia al cancelar, así que el bloque debe volver a pedirlo.
+    expect(screen.getByTestId('version-puntaje')).toHaveTextContent('1')
   })
 
   it('Dado una cita con antelación suficiente, Cuando la cancela, Entonces el aviso es de éxito sin nota de tardía', async () => {

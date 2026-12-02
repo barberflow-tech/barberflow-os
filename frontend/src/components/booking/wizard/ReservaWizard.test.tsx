@@ -26,7 +26,7 @@ vi.mock('@/lib/reservaApi', async (importOriginal) => {
     ]),
     crearCita: vi.fn().mockResolvedValue({
       id: 10,
-      estado: 'PENDING',
+      estado: 'CONFIRMED',
       servicio,
       barbero,
       inicio: '2026-11-04T11:30:00-05:00',

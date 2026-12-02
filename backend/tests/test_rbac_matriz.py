@@ -53,6 +53,9 @@ def por_rol(anonimo: int, cliente: int, barbero: int, admin: int) -> dict[str, i
 # (metodo, ruta, cuerpo, codigo esperado por rol). La ruta usa los datos de
 # `contexto`: {servicio}, {propio}, {ajeno}, {cita_cliente}, etc.
 CASOS = [
+    ("get", "/api/v1/scores/me", None, por_rol(401, 200, 403, 403)),
+    ("get", "/api/v1/scores/clients", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/deposits/webhook", {}, todos(403)),
     # Cuenta y sesion: publicas.
     ("post", "/api/v1/auth/register", {}, todos(400)),
     ("post", "/api/v1/auth/login", {}, todos(400)),
@@ -107,6 +110,13 @@ CASOS = [
     ),
     # Bloqueos de agenda: solo el administrador (no se editan: se borran y crean).
     # Historial (canceladas y vencidas): cada usuario autenticado ve solo las suyas.
+    ("get", "/api/v1/appointments/mine", None, por_rol(401, 403, 200, 403)),
+    (
+        "post",
+        "/api/v1/appointments/{cita_cliente}/complete",
+        None,
+        por_rol(401, 403, 404, 403),
+    ),
     ("get", "/api/v1/appointments/history", None, por_rol(401, 200, 200, 200)),
     ("get", "/api/v1/blocks", None, por_rol(401, 403, 403, 200)),
     ("post", "/api/v1/blocks", {}, por_rol(401, 403, 403, 400)),
@@ -182,6 +192,7 @@ CASOS = [
 
 # Nombre (con namespace) de cada ruta de la API revisada contra la matriz.
 RUTAS_REVISADAS = {
+    "pagos:webhook-abono",
     "usuarios:register",
     "usuarios:login",
     "usuarios:logout",
@@ -195,6 +206,8 @@ RUTAS_REVISADAS = {
     "citas:cancelar",
     "citas:reprogramar",
     "citas:historial",
+    "citas:agenda-barbero",
+    "citas:completar-barbero",
     "citas:disponibilidad",
     "citas:bloqueos",
     "citas:bloqueo-detalle",
@@ -213,6 +226,8 @@ RUTAS_REVISADAS = {
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",
+    "puntajes:mi-puntaje",
+    "puntajes:puntajes-clientes",
 }
 
 

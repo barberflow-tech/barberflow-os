@@ -42,7 +42,7 @@ describe('AdminShell: menú del administrador', () => {
     const etiquetas = within(menu)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(etiquetas).toEqual(['Panel', 'Caja', 'Horarios', 'Usuarios', 'Mi perfil'])
+    expect(etiquetas).toEqual(['Panel', 'Caja', 'Horarios', 'Puntajes', 'Usuarios', 'Mi perfil'])
     expect(within(menu).getByRole('link', { name: 'Mi perfil' })).toHaveAttribute(
       'href',
       '/admin/perfil',

@@ -14,6 +14,7 @@ import DevCalendarioPage from '@/pages/DevCalendarioPage'
 import InicioPage from '@/pages/InicioPage'
 import LoginPage from '@/pages/LoginPage'
 import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
+import NominaAdminPage from '@/pages/NominaAdminPage'
 import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
@@ -60,6 +61,7 @@ export function App() {
         <Route element={<RoleGuard allowedRoles={['admin']} />}>
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/caja" element={<CajaPage />} />
+          <Route path="/admin/nomina" element={<NominaAdminPage />} />
           <Route path="/admin/servicios" element={<ServicesManager />} />
           <Route path="/admin/barberos" element={<BarberosManager />} />
           <Route path="/admin/horarios" element={<HorariosManager />} />

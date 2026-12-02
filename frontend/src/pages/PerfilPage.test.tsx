@@ -7,6 +7,11 @@ import { useAuthStore } from '@/stores/useAuthStore'
 import { useCitasStore } from '@/stores/useCitasStore'
 import { PerfilPage } from './PerfilPage'
 
+// El bloque «Mi puntaje» tiene sus propias pruebas; aquí no debe pedir datos.
+vi.mock('@/components/puntajes/BloqueMiPuntaje', () => ({
+  BloqueMiPuntaje: () => null,
+}))
+
 vi.mock('@/lib/reservaApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/reservaApi')>()
   return {

@@ -6,6 +6,7 @@ import {
   botonSecundario,
   titulo,
 } from '@/components/booking/wizard/estilos'
+import { CalificarCita } from '@/components/puntajes/CalificarCita'
 import { formatearPrecio } from '@/components/booking/wizard/formato'
 import { listarMisPagos, type MiPago } from '@/lib/misPagosApi'
 
@@ -46,14 +47,17 @@ function TarjetaCitaPagada({ pago }: { pago: MiPago }) {
             {formatearPrecio(pago.monto)}
           </span>
         </div>
-        <Link
-          to={`/recibo/${pago.id}`}
-          aria-label={`Ver recibo ${pago.codigo}`}
-          className={`${botonPrimario} h-10`}
-        >
-          <ReceiptText className="size-4" aria-hidden="true" />
-          Ver recibo
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <CalificarCita citaId={pago.citaId} servicio={pago.servicio} />
+          <Link
+            to={`/recibo/${pago.id}`}
+            aria-label={`Ver recibo ${pago.codigo}`}
+            className={`${botonPrimario} h-10`}
+          >
+            <ReceiptText className="size-4" aria-hidden="true" />
+            Ver recibo
+          </Link>
+        </div>
       </div>
     </li>
   )

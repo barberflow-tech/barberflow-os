@@ -9,6 +9,8 @@ const ERROR_GENERICO = 'No se pudieron cargar tus citas pagadas.'
 export interface MiPago {
   /** Id del pago: es el que usa la ruta /recibo/:id. */
   id: number
+  /** Id de la cita pagada: con él se califica al barbero. */
+  citaId: number
   /** Número impreso, p. ej. «R-000123». */
   codigo: string
   /** Fecha y hora del pago en ISO 8601. */
@@ -20,6 +22,7 @@ export interface MiPago {
 
 interface MiPagoRespuesta {
   id: number
+  appointment: number
   receipt_code: string
   paid_at: string
   service_name: string
@@ -43,6 +46,7 @@ export async function listarMisPagos(): Promise<MiPago[]> {
   const datos = (await response.json()) as MiPagoRespuesta[]
   return datos.map((p) => ({
     id: p.id,
+    citaId: p.appointment,
     codigo: p.receipt_code,
     fechaPago: p.paid_at,
     servicio: p.service_name,

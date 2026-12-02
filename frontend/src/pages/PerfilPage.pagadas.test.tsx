@@ -6,6 +6,11 @@ import { MENSAJE_SIN_CONEXION } from '@/lib/mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { PerfilPage } from './PerfilPage'
 
+// El bloque «Mi puntaje» tiene sus propias pruebas; aquí no debe pedir datos.
+vi.mock('@/components/puntajes/BloqueMiPuntaje', () => ({
+  BloqueMiPuntaje: () => null,
+}))
+
 vi.mock('@/lib/reservaApi', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/reservaApi')>()
   return { ...real, listarMisCitasApi: vi.fn().mockResolvedValue([]) }

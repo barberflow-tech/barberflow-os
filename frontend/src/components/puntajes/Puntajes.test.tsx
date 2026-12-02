@@ -1,88 +1,97 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthStore } from '@/stores/useAuthStore'
 import { BloqueMiPuntaje } from './BloqueMiPuntaje'
-import { ListaMisCitas } from './ListaMisCitas'
+import { CalificarCita } from './CalificarCita'
 import { PanelPuntajesAdmin } from './PanelPuntajesAdmin'
 
-describe('SUB-19-C Puntajes, Perfil y Calificaciones', () => {
+const json = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status })
+
+function simular(respuestas: Record<string, () => Response>) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+    const ruta = String(url).split('/api/v1')[1]
+    return Promise.resolve(respuestas[ruta]?.() ?? json({}, 404))
+  })
+}
+
+const conToken = expect.objectContaining({
+  headers: expect.objectContaining({ Authorization: 'Bearer tok' }),
+})
+
+describe('SCRUM-89 Puntajes y calificaciones', () => {
+  beforeEach(() => useAuthStore.setState({ accessToken: 'tok' }))
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('muestra clientes con puntaje, nivel y filtro, y permite cambiar a pestaña Barberos', () => {
-    render(
-      <PanelPuntajesAdmin
-        clientesIniciales={[
-          { id: '1', nombre: 'Ana', correo: 'ana@test.com', puntaje: 20, nivel: 'Bajo' },
-          { id: '2', nombre: 'Luis', correo: 'luis@test.com', puntaje: 40, nivel: 'Medio' },
-        ]}
-        barberosIniciales={[
-          {
-            id: 'b1',
-            nombre: 'Thiago',
-            reputacion: 'Destacado',
-            promedioCalificacion: 4.9,
-            totalCalificaciones: 24,
-          },
-        ]}
-      />,
+  it('Dado el admin, Cuando abre Puntajes, Entonces ve los clientes y puede filtrar', async () => {
+    const fetch = simular({
+      '/scores/clients': () =>
+        json([
+          { client_id: 1, email: 'ana@test.com', score: 20, level: 'Bajo' },
+          { client_id: 2, email: 'luis@test.com', score: 40, level: 'Medio' },
+        ]),
+    })
+    render(<PanelPuntajesAdmin />)
+
+    expect(await screen.findByText('ana@test.com')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/v1\/scores\/clients$/),
+      conToken,
     )
-
-    expect(screen.getByText('Ana')).toBeInTheDocument()
-    expect(screen.getByText('Luis')).toBeInTheDocument()
-
     fireEvent.change(screen.getByLabelText(/filtrar por nivel/i), {
       target: { value: 'Medio' },
     })
-    expect(screen.queryByText('Ana')).not.toBeInTheDocument()
-    expect(screen.getByText('Luis')).toBeInTheDocument()
+    expect(screen.queryByText('ana@test.com')).not.toBeInTheDocument()
+    expect(screen.getByText('luis@test.com')).toBeInTheDocument()
+  })
+
+  it('Dado que falta el endpoint de barberos, Cuando abre la pestaña, Entonces lo avisa', async () => {
+    simular({ '/scores/clients': () => json([]) })
+    render(<PanelPuntajesAdmin />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Barberos' }))
-    expect(screen.getByText('Thiago')).toBeInTheDocument()
-    expect(screen.getByText('4.9')).toBeInTheDocument()
-    expect(screen.getByText('24')).toBeInTheDocument()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /aún no está disponible/i,
+    )
   })
 
-  it('muestra nivel Medio y aviso de abono del 50 % cuando el cliente tiene puntaje 40', () => {
-    render(<BloqueMiPuntaje puntaje={40} />)
+  it('Dado un cliente con puntaje 40, Cuando abre su perfil, Entonces ve Medio y el aviso del abono', async () => {
+    const fetch = simular({
+      '/scores/me': () => json({ score: 40, level: 'Medio', events: [] }),
+    })
+    render(<BloqueMiPuntaje />)
 
-    expect(screen.getByText('40')).toBeInTheDocument()
-    expect(screen.getByText(/nivel:\s*medio/i)).toBeInTheDocument()
-    expect(screen.getByText(/50\s*%/i)).toBeInTheDocument()
+    expect(await screen.findByText('40')).toBeInTheDocument()
+    expect(screen.getByText(/nivel\s*medio/i)).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('50 %')
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/v1\/scores\/me$/),
+      conToken,
+    )
   })
 
-  it('oculta el botón Calificar tras calificar una cita finalizada sin calificar', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ ok: true }), { status: 200 }),
-    )
+  it('Dado una cita sin calificar, Cuando el cliente la califica, Entonces el botón desaparece', async () => {
+    const fetch = simular({ '/appointments/7/rating': () => json({}, 201) })
+    render(<CalificarCita citaId={7} servicio="Corte" />)
 
-    render(
-      <ListaMisCitas
-        citasIniciales={[
-          {
-            id: 'c1',
-            servicio: 'Corte Clásico',
-            barbero: 'Thiago',
-            fecha: '2026-11-20',
-            estado: 'completada',
-            calificada: false,
-          },
-        ]}
-      />,
-    )
-
-    const botonCalificar = screen.getByRole('button', { name: 'Calificar' })
-    fireEvent.click(botonCalificar)
-
+    fireEvent.click(screen.getByRole('button', { name: 'Calificar Corte' }))
     fireEvent.click(screen.getByRole('button', { name: '4 ★' }))
     fireEvent.change(screen.getByLabelText(/comentario/i), {
-      target: { value: 'Muy buen servicio' },
+      target: { value: ' Muy bien ' },
     })
     fireEvent.click(screen.getByRole('button', { name: /enviar calificación/i }))
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Calificar' })).not.toBeInTheDocument()
-    })
-    expect(screen.getByText(/calificada:\s*4\s*★/i)).toBeInTheDocument()
+    expect(await screen.findByText('Cita calificada')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Calificar Corte' })).toBeNull()
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/v1\/appointments\/7\/rating$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ stars: 4, comment: 'Muy bien' }),
+      }),
+    )
   })
 })

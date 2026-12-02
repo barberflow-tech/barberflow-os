@@ -1,56 +1,63 @@
-import { calcularNivelPuntaje, type NivelRiesgo } from '@/lib/puntajesApi'
-import { cn } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import { titulo } from '@/components/booking/wizard/estilos'
+import { obtenerMiPuntaje, type MiPuntaje } from '@/lib/puntajesApi'
 
-interface BloqueMiPuntajeProps {
-  puntaje: number
-  nivel?: NivelRiesgo
-  explicacion?: string
-}
+/** Bloque «Mi puntaje» del perfil del cliente (SCRUM-89). */
+export function BloqueMiPuntaje() {
+  const [datos, setDatos] = useState<MiPuntaje | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-export function BloqueMiPuntaje({
-  puntaje,
-  nivel,
-  explicacion = 'Asistir a tus citas sube tu puntaje y mejora tu historial; cancelar tarde o no asistir sin avisar lo hace subir hacia niveles de mayor riesgo.',
-}: BloqueMiPuntajeProps) {
-  const nivelCalculado = nivel ?? calcularNivelPuntaje(puntaje)
-  const exigeAbono50 = puntaje > 30
+  useEffect(() => {
+    let vigente = true
+    obtenerMiPuntaje()
+      .then((puntaje) => {
+        if (vigente) setDatos(puntaje)
+      })
+      .catch((e: unknown) => {
+        if (vigente)
+          setError(e instanceof Error ? e.message : 'No se pudo cargar tu puntaje.')
+      })
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   return (
     <section
       aria-label="Mi puntaje"
-      className="space-y-4 rounded-2xl border border-app-fg/15 bg-app p-6"
+      className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-white/10 dark:bg-[#151915]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-bold text-app-fg">Mi puntaje</h2>
-        <span
-          className={cn(
-            'rounded-full border px-3 py-1 text-xs font-semibold',
-            nivelCalculado === 'Bajo' &&
-              'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-            nivelCalculado === 'Medio' &&
-              'border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-300',
-            nivelCalculado === 'Alto' &&
-              'border-rose-500/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+      <h2 className={`${titulo} text-xl`}>Mi puntaje</h2>
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-[#E5283C] dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {!error && !datos && (
+        <p className="mt-1 text-sm text-slate-500 dark:text-white/55">
+          Cargando puntaje…
+        </p>
+      )}
+      {datos && (
+        <>
+          <p className="mt-1 text-sm font-semibold">
+            <span className="text-3xl font-black">{datos.puntaje}</span> de 100 · Nivel{' '}
+            {datos.nivel}
+          </p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-white/55">
+            Mide el riesgo de ausencia: entre menor, mejor. Sube si cancelas tarde o no
+            asistes, y baja cuando asistes a tus citas. Con más de 30 puntos se exige un
+            abono del 50 % al reservar.
+          </p>
+          {datos.puntaje > 30 && (
+            <p
+              role="note"
+              className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-medium text-amber-900 dark:text-amber-200"
+            >
+              Tu puntaje supera 30: al reservar se te pedirá un abono del 50 %.
+            </p>
           )}
-        >
-          Nivel: {nivelCalculado}
-        </span>
-      </div>
-
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-black text-app-fg">{puntaje}</span>
-        <span className="text-sm text-app-fg/65">puntos</span>
-      </div>
-
-      <p className="text-sm leading-relaxed text-app-fg/80">{explicacion}</p>
-
-      {exigeAbono50 && (
-        <div
-          role="note"
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-amber-900 dark:text-amber-200"
-        >
-          Aviso: un puntaje superior a 30 exige un abono del 50 % al reservar.
-        </div>
+        </>
       )}
     </section>
   )

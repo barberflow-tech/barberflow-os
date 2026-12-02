@@ -9,6 +9,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import AdminPage from '@/pages/AdminPage'
 import { AgendaBarberoPage } from '@/pages/AgendaBarberoPage'
 import BienvenidaPage from '@/pages/BienvenidaPage'
+import CajaPage from '@/pages/CajaPage'
 import DevCalendarioPage from '@/pages/DevCalendarioPage'
 import InicioPage from '@/pages/InicioPage'
 import LoginPage from '@/pages/LoginPage'
@@ -58,6 +59,7 @@ export function App() {
         {/* Rutas exclusivas de Administrador */}
         <Route element={<RoleGuard allowedRoles={['admin']} />}>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/caja" element={<CajaPage />} />
           <Route path="/admin/servicios" element={<ServicesManager />} />
           <Route path="/admin/barberos" element={<BarberosManager />} />
           <Route path="/admin/horarios" element={<HorariosManager />} />

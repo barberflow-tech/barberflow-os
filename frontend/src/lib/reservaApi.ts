@@ -2,6 +2,7 @@ import { MENSAJE_SIN_CONEXION } from './mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { listarBarberosApi } from './barberosApi'
 import { listarServiciosApi } from './catalogoApi'
+import { aAbono, type Abono, type AbonoRespuesta } from './abonoApi'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
 
@@ -43,6 +44,8 @@ export interface CitaConfirmada {
   horasAntelacion?: number
   /** El barbero no podrá atenderla (bloqueo de agenda): el cliente debe reprogramar o cancelar. */
   afectadaPorBloqueo?: boolean
+  /** Abono de garantía que el cliente debe pagar para asegurar la franja (HU-20). */
+  abono?: Abono
 }
 
 /** Cita que ya no está activa: la canceló el cliente o su hora pasó sin atenderse. */
@@ -196,6 +199,8 @@ interface CitaApi {
   price: string
   barber?: number
   service?: number
+  deposit_required?: boolean
+  deposit?: AbonoRespuesta
 }
 
 export async function crearCita(datos: NuevaCita): Promise<CitaConfirmada> {
@@ -258,6 +263,7 @@ export async function crearCita(datos: NuevaCita): Promise<CitaConfirmada> {
     barbero,
     inicio: aIsoColombia(cita.start_at),
     total: Number(cita.price),
+    ...(cita.deposit_required && cita.deposit && { abono: aAbono(cita.deposit) }),
   }
 }
 

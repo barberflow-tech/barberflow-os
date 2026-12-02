@@ -36,7 +36,7 @@ import { crearCita } from '@/lib/reservaApi'
 
 const CITA_SIN_ABONO = {
   id: 10,
-  estado: 'PENDING',
+  estado: 'CONFIRMED',
   servicio,
   barbero,
   inicio: '2026-12-05T11:30:00-05:00',

@@ -13,6 +13,7 @@ export function ReservaExitosa({
 }) {
   const fecha = cita.inicio.slice(0, 10)
   const hora = cita.inicio.slice(11, 16)
+  const pendiente = cita.estado === 'PENDING'
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-[#101820]/12 bg-[#FAFAF8] px-6 py-12 text-center shadow-[0_18px_40px_-22px_rgb(16_24_32_/_45%)] dark:border-[#F7F1E8]/12 dark:bg-[#16202B]">
@@ -27,10 +28,12 @@ export function ReservaExitosa({
         >
           <Check className="size-8" />
         </div>
-        <h2 className={`${titulo} mt-5 text-3xl`}>¡Reserva confirmada!</h2>
+        <h2 className={`${titulo} mt-5 text-3xl`}>
+          {pendiente ? 'Reserva registrada' : '¡Reserva confirmada!'}
+        </h2>
         <p className="mx-auto mt-2 max-w-sm text-sm text-[#101820]/65 dark:text-[#F7F1E8]/65">
-          Te esperamos el {fechaLarga(fecha)} a las {hora}. Te recordaremos 24 horas y 2
-          horas antes.
+          {pendiente ? 'Tu cita quedó pendiente de confirmación para' : 'Te esperamos'}{' '}
+          el {fechaLarga(fecha)} a las {hora}. Te recordaremos 24 horas y 2 horas antes.
         </p>
         <dl className="mx-auto mt-6 w-full max-w-sm space-y-2 rounded-2xl border border-dashed border-[#101820]/25 bg-[#101820] p-4 text-left text-xs text-[#F7F1E8] dark:border-[#F7F1E8]/25 dark:bg-[#0B1117]">
           <div className="flex justify-between gap-4">

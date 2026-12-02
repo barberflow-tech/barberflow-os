@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { titulo } from '@/components/booking/wizard/estilos'
 import { obtenerMiPuntaje, type MiPuntaje } from '@/lib/puntajesApi'
 
-/** Bloque «Mi puntaje» del perfil del cliente (SCRUM-89). */
-export function BloqueMiPuntaje() {
+/**
+ * Bloque «Mi puntaje» del perfil del cliente (SCRUM-89). Cambiar `version` lo
+ * vuelve a pedir sin ocultar el valor anterior (p. ej. tras cancelar una cita).
+ */
+export function BloqueMiPuntaje({ version = 0 }: { version?: number }) {
   const [datos, setDatos] = useState<MiPuntaje | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -11,7 +14,9 @@ export function BloqueMiPuntaje() {
     let vigente = true
     obtenerMiPuntaje()
       .then((puntaje) => {
-        if (vigente) setDatos(puntaje)
+        if (!vigente) return
+        setDatos(puntaje)
+        setError(null)
       })
       .catch((e: unknown) => {
         if (vigente)
@@ -20,7 +25,7 @@ export function BloqueMiPuntaje() {
     return () => {
       vigente = false
     }
-  }, [])
+  }, [version])
 
   return (
     <section

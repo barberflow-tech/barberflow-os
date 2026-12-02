@@ -41,6 +41,7 @@ export function PerfilPage() {
   const [cancelando, setCancelando] = useState(false)
   const [errorCancelar, setErrorCancelar] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  const [versionPuntaje, setVersionPuntaje] = useState(0)
   // Un solo «ahora» por render para que todas las tarjetas concuerden.
   const [ahora, setAhora] = useState(() => Date.now())
 
@@ -71,6 +72,7 @@ export function PerfilPage() {
     setErrorCancelar(null)
     try {
       const { tardia } = await cancelarCita(aCancelar.id)
+      setVersionPuntaje((version) => version + 1)
       setAviso({
         tipo: 'exito',
         titulo: 'Cita cancelada',
@@ -137,7 +139,7 @@ export function PerfilPage() {
             </Link>
           </header>
 
-          <BloqueMiPuntaje />
+          <BloqueMiPuntaje version={versionPuntaje} />
 
           <div
             role="tablist"

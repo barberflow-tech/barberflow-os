@@ -73,6 +73,18 @@ describe('SCRUM-89 Puntajes y calificaciones', () => {
     )
   })
 
+  it('Dado que cambia la versión, Cuando se vuelve a mostrar, Entonces pide el puntaje otra vez', async () => {
+    let puntaje = 15
+    simular({ '/scores/me': () => json({ score: puntaje, level: 'Bajo' }) })
+    const { rerender } = render(<BloqueMiPuntaje version={0} />)
+    expect(await screen.findByText('15')).toBeInTheDocument()
+
+    puntaje = 30
+    rerender(<BloqueMiPuntaje version={1} />)
+
+    expect(await screen.findByText('30')).toBeInTheDocument()
+  })
+
   it('Dado una cita sin calificar, Cuando el cliente la califica, Entonces el botón desaparece', async () => {
     const fetch = simular({ '/appointments/7/rating': () => json({}, 201) })
     render(<CalificarCita citaId={7} servicio="Corte" />)

@@ -1,5 +1,6 @@
 import {
   Award,
+  Banknote,
   CalendarPlus,
   Receipt,
   Scissors,
@@ -13,6 +14,12 @@ import { BloqueosManager } from '@/components/admin/BloqueosManager' // 1. Nuevo
 
 const secciones: { to: string; titulo: string; detalle: string; icono: LucideIcon }[] =
   [
+    {
+      to: '/admin/nomina',
+      titulo: 'Nómina',
+      detalle: 'Porcentajes de comisión, saldos pendientes y detalle por barbero.',
+      icono: Banknote,
+    },
     {
       to: '/admin/puntajes',
       titulo: 'Puntajes',

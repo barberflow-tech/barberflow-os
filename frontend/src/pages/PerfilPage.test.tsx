@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -319,15 +319,28 @@ describe('PerfilPage: gestionar mis citas (HU-03)', () => {
     expect(await screen.findByText(/cita reprogramada/i)).toBeInTheDocument()
   })
 
-  it('Dado un barbero que no atiende los domingos, Cuando reprograma, Entonces no se ofrece ningún domingo', async () => {
-    const user = userEvent.setup()
-    mostrar([citaEn(72, 1, [0, 1, 2, 3, 4, 5])])
-    await user.click(await screen.findByRole('button', { name: /reprogramar/i }))
-    await screen.findByRole('dialog')
+  // La cita cae 72 h después de hoy: se recorren los 7 días para que el resultado
+  // no dependa de cuándo corra la prueba (antes fallaba solo los jueves).
+  it.each([0, 1, 2, 3, 4, 5, 6])(
+    'Dado un barbero que no atiende los domingos, Cuando reprograma (hoy + %i), Entonces no se ofrece ningún domingo',
+    async (desfase) => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 30 de noviembre de 2026 (lunes), mediodía en Colombia.
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 30 + desfase, 17)))
+      try {
+        const user = userEvent.setup()
+        mostrar([citaEn(72, 1, [0, 1, 2, 3, 4, 5])])
+        await user.click(await screen.findByRole('button', { name: /reprogramar/i }))
+        // Solo el modal: la tarjeta de la cita, detrás, sí puede decir «dom».
+        const modal = within(await screen.findByRole('dialog'))
 
-    expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(7)
-    expect(screen.queryByText(/^dom$/i)).not.toBeInTheDocument()
-  })
+        expect(modal.getAllByRole('button', { pressed: false })).toHaveLength(7)
+        expect(modal.queryByText(/^dom$/i)).not.toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 
   it('Dado un día sin horarios libres, Cuando se consulta, Entonces se le avisa y no puede confirmar', async () => {
     vi.mocked(listarFranjas).mockResolvedValue([])

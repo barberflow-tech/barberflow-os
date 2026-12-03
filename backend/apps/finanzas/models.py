@@ -1,12 +1,19 @@
-"""Modelos de finanzas (HU-11): el pago de una cita y el contador de recibos.
+"""Modelos de finanzas: el pago de una cita (HU-11) y la comision del barbero (HU-12).
 
 El recibo no tiene tabla propia: es la vista de solo lectura de un `Pago`, que
 guarda una copia de los nombres que se imprimen (cliente, servicio, barbero y
 barberia) para que un recibo emitido no cambie si luego se renombra el catalogo.
+
+La `Comision` se crea junto con el pago, en su misma transaccion, y guarda una
+copia del porcentaje y de la base: cambiar el porcentaje del barbero despues no
+altera las comisiones ya generadas.
 """
+
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Round
 
 
 class EstadoPago(models.TextChoices):
@@ -100,3 +107,85 @@ class Pago(models.Model):
 
     def __str__(self) -> str:
         return f"Pago {self.receipt_number} de la cita {self.appointment_id}"
+
+
+class EstadoComision(models.TextChoices):
+    """Estado de una comision. HU-15 agregara el de liquidada."""
+
+    PENDING = "PENDING", "Pendiente"
+
+
+class Comision(models.Model):
+    """Comision que gana el barbero por un pago: una sola por pago.
+
+    El porcentaje y la base se copian al cobrar y no se vuelven a calcular: el
+    historial no cambia aunque despues cambie el porcentaje del barbero. El saldo
+    pendiente del barbero es la suma de sus comisiones PENDING (se calcula, no se
+    guarda). El nombre del servicio, el cliente y la fecha se leen del `Pago`.
+    """
+
+    payment = models.OneToOneField(
+        Pago, on_delete=models.PROTECT, related_name="commission"
+    )
+    barber = models.ForeignKey(
+        "barberos.Barbero", on_delete=models.PROTECT, related_name="comisiones"
+    )
+    # Copia de `pago.barberia`: permite consultar por negocio sin un join.
+    barberia = models.ForeignKey(
+        "barberias.Barberia", on_delete=models.PROTECT, related_name="comisiones"
+    )
+    percentage_applied = models.DecimalField(max_digits=5, decimal_places=2)
+    base_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    # Pesos enteros: la escala 0 impide guardar centavos.
+    commission_amount = models.DecimalField(max_digits=10, decimal_places=0)
+    status = models.CharField(
+        max_length=16,
+        choices=EstadoComision.choices,
+        default=EstadoComision.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(
+                fields=["barberia", "barber", "status"],
+                name="comision_barberia_barbero_idx",
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    percentage_applied__gte=0, percentage_applied__lte=100
+                ),
+                name="comision_porcentaje_valido",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(base_amount__gte=0),
+                name="comision_base_no_negativa",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(commission_amount__gte=0),
+                name="comision_monto_no_negativo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=EstadoComision.values),
+                name="comision_estado_valido",
+            ),
+            # Respaldo de la formula: ROUND de PostgreSQL redondea la mitad hacia
+            # arriba con valores positivos, igual que `calcular_monto_comision`.
+            models.CheckConstraint(
+                condition=models.Q(
+                    commission_amount=Round(
+                        models.F("base_amount")
+                        * models.F("percentage_applied")
+                        / models.Value(Decimal("100"))
+                    )
+                ),
+                name="comision_monto_coincide_con_formula",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Comision de {self.barber_id} por el pago {self.payment_id}"

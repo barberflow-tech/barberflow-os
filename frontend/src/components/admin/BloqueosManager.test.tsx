@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { BloqueosManager } from './BloqueosManager'
 import { crearBloqueoApi, listarBarberos, obtenerBloqueosApi } from '@/lib/reservaApi'
 
@@ -196,4 +196,34 @@ describe('BloqueosManager', () => {
       ),
     )
   })
+})
+
+describe('BloqueosManager: «hoy» es el de la barbería', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(listarBarberos).mockResolvedValue([])
+    vi.mocked(obtenerBloqueosApi).mockResolvedValue([])
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it.each(['Asia/Tokyo', 'America/Los_Angeles', 'America/Bogota'])(
+    'Dado un dispositivo en %s a las 23:30 del 31 de diciembre en Colombia, Cuando pulsa «Ir a hoy», Entonces elige el 31 de diciembre',
+    async (zona) => {
+      vi.stubEnv('TZ', zona)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-31T23:30:00-05:00'))
+      render(<BloqueosManager />)
+
+      fireEvent.click(await screen.findByText('Crear bloqueo'))
+      fireEvent.click(screen.getByText('Fecha seleccionada'))
+      fireEvent.click(screen.getByText('Ir a hoy'))
+
+      expect(
+        screen.getAllByText(/jueves, 31 de diciembre de 2026/i).length,
+      ).toBeGreaterThan(0)
+    },
+  )
 })

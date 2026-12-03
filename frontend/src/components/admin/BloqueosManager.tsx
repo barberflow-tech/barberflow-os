@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { fechaLocal, hoyEnBarberia } from '@/components/booking/wizard/formato'
 import { useBloqueosStore } from '@/stores/useBloqueosStore'
 import { listarBarberos, type Barbero, type Bloqueo } from '@/lib/reservaApi'
 import {
@@ -39,15 +40,6 @@ const HORARIOS = [
 const HORA_INICIO_DIA = '08:00'
 const HORA_FIN_DIA = '20:00'
 
-function obtenerFechaLocal() {
-  const hoy = new Date()
-  return [
-    hoy.getFullYear(),
-    String(hoy.getMonth() + 1).padStart(2, '0'),
-    String(hoy.getDate()).padStart(2, '0'),
-  ].join('-')
-}
-
 function formatearFecha(fecha: string) {
   if (!fecha) return 'Selecciona una fecha'
   const [anio, mes, dia] = fecha.split('-').map(Number)
@@ -72,11 +64,11 @@ function SelectorFecha({
 }) {
   const [abierto, setAbierto] = useState(false)
   const [mesActual, setMesActual] = useState(() => {
-    const inicial = fecha ? new Date(`${fecha}T12:00:00`) : new Date()
+    const inicial = fechaLocal(fecha || hoyEnBarberia())
     return new Date(inicial.getFullYear(), inicial.getMonth(), 1)
   })
 
-  const hoy = obtenerFechaLocal()
+  const hoy = hoyEnBarberia()
   const primerDia = new Date(mesActual.getFullYear(), mesActual.getMonth(), 1).getDay()
   const diasMes = new Date(
     mesActual.getFullYear(),
@@ -209,8 +201,8 @@ function SelectorFecha({
             <button
               type="button"
               onClick={() => {
-                const ahora = new Date()
-                setMesActual(new Date(ahora.getFullYear(), ahora.getMonth(), 1))
+                const base = fechaLocal(hoy)
+                setMesActual(new Date(base.getFullYear(), base.getMonth(), 1))
                 onChange(hoy)
                 setAbierto(false)
               }}
@@ -438,7 +430,7 @@ export function BloqueosManager() {
       setErrorLocal('Selecciona las horas de inicio y finalización.')
       return
     }
-    if (fecha < obtenerFechaLocal()) {
+    if (fecha < hoyEnBarberia()) {
       setErrorLocal('No puedes bloquear fechas en el pasado.')
       return
     }
@@ -513,7 +505,7 @@ export function BloqueosManager() {
       )
   }, [bloqueos, busqueda])
 
-  const hoy = obtenerFechaLocal()
+  const hoy = hoyEnBarberia()
   const bloqueosProximos = bloqueos.filter((b) => b.fecha >= hoy).length
 
   return (

@@ -4,7 +4,7 @@ import { SelectorFranjas } from '@/components/booking/SelectorFranjas'
 import { atiendeEl, primerDiaLaboral } from '@/lib/diasLaborales'
 import { useReservaWizardStore } from '@/stores/useReservaWizardStore'
 import { cn } from '@/lib/utils'
-import { aIso, diaMes, fechaLocal } from './formato'
+import { aIso, diaMes, fechaLocal, hoyEnBarberia } from './formato'
 
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -23,7 +23,7 @@ export function PasoFechaHora() {
   const hora = useReservaWizardStore((s) => s.hora)
   const seleccionarFecha = useReservaWizardStore((s) => s.seleccionarFecha)
   const seleccionarHora = useReservaWizardStore((s) => s.seleccionarHora)
-  const hoy = useMemo(() => aIso(new Date()), [])
+  const hoy = useMemo(() => hoyEnBarberia(), [])
   const [mesVisto, setMesVisto] = useState(() => {
     const base = fechaLocal(fecha ?? hoy)
     return new Date(base.getFullYear(), base.getMonth(), 1)

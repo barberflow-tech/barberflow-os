@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthStore } from './useAuthStore'
 import type { Barbero, CitaConfirmada, Servicio } from '@/lib/reservaApi'
 import { useReservaWizardStore } from './useReservaWizardStore'
 
@@ -121,5 +122,21 @@ describe('useReservaWizardStore', () => {
     expect(despues.cita).toBeNull()
     expect(despues.servicio).toBeNull()
     expect(despues.paso).toBe(1)
+  })
+})
+
+describe('useReservaWizardStore al cerrar sesión', () => {
+  it('Dada una reserva terminada, Cuando se cierra la sesión, Entonces el asistente vuelve a empezar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(null, { status: 205 })),
+    )
+    useReservaWizardStore.setState({ cita: { id: 7 } as never, paso: 3 })
+
+    await useAuthStore.getState().logout()
+
+    expect(useReservaWizardStore.getState().cita).toBeNull()
+    expect(useReservaWizardStore.getState().paso).toBe(1)
+    vi.unstubAllGlobals()
   })
 })

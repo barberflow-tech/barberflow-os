@@ -1,13 +1,12 @@
 // Abono de garantía de SmartGuard (HU-20, SCRUM-94).
 //
-// CONTRATO PROPUESTO: la regla del abono (SCRUM-92) aún no existe en el backend.
-// Esta capa fija lo que el frontend espera para que SCRUM-92 lo cumpla:
+// Contrato con el backend (apps/pagos, HU-20):
 //  - POST /api/v1/appointments responde, para un cliente con RiskScore > 30, con
 //    `status: "AWAITING_DEPOSIT"`, `deposit_required: true` y un `deposit`
 //    ({ reference, amount, expires_at, status, risk_score, risk_level }).
-//  - GET  /api/v1/deposits/{reference}      -> { status }
-//  - POST /api/v1/deposits/{reference}/pay  { result } -> { status }, solo en el
-//    modo de pruebas de la pasarela simulada (SCRUM-93).
+//  - GET  /api/v1/deposits/{reference}      -> el abono, con su `status`
+//  - POST /api/v1/deposits/{reference}/pay  { result } -> el abono; solo en el modo
+//    de pruebas de la pasarela simulada (503 si no está configurada).
 import { MENSAJE_SIN_CONEXION } from './mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 

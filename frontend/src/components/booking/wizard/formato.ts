@@ -25,6 +25,13 @@ export const fechaLarga = (fecha: string) =>
     month: 'long',
   })
 
+/**
+ * «Viernes, 4 de diciembre». La clase `capitalize` de CSS pondría en mayúscula
+ * cada palabra («4 De Diciembre»).
+ */
+export const conMayusculaInicial = (texto: string) =>
+  texto.charAt(0).toLocaleUpperCase('es') + texto.slice(1)
+
 /** '11 de octubre' */
 export const diaMes = (fecha: string) =>
   fechaLocal(fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })

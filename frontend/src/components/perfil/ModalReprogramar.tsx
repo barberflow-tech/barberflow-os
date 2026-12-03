@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { proximosDiasLaborales } from '@/lib/diasLaborales'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { botonPrimario, botonSecundario } from '@/components/booking/wizard/estilos'
-import { fechaLocal } from '@/components/booking/wizard/formato'
+import { conMayusculaInicial, fechaLocal } from '@/components/booking/wizard/formato'
 import { Modal } from './Modal'
 
 const DIAS_A_OFRECER = 7
@@ -64,7 +64,7 @@ export function ModalReprogramar({ cita, onConfirmar, onCerrar }: Props) {
       ancho="lg"
     >
       <p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-white/5 dark:text-white/65">
-        Ahora: <strong className="capitalize">{actual}</strong> ·{' '}
+        Ahora: <strong>{conMayusculaInicial(actual)}</strong> ·{' '}
         {cita.inicio.slice(11, 16)}
       </p>
 

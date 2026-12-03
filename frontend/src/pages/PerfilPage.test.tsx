@@ -71,6 +71,18 @@ function mostrar(citas: CitaConfirmada[]) {
   )
 }
 
+describe('PerfilPage: fechas de las citas', () => {
+  it('Dada una cita, Cuando se lista, Entonces solo la primera letra de la fecha va en mayúscula', async () => {
+    const cita = { ...citaEn(48), inicio: '2026-12-04T09:00:00-05:00' }
+    mostrar([cita])
+
+    const fecha = await screen.findByText(/4 de diciembre/i)
+
+    expect(fecha).toHaveTextContent('Viernes, 4 de diciembre · 09:00')
+    expect(fecha).not.toHaveClass('capitalize')
+  })
+})
+
 describe('PerfilPage: gestionar mis citas (HU-03)', () => {
   beforeEach(() => {
     vi.clearAllMocks()

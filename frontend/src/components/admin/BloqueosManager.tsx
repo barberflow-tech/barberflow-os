@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { fechaLocal, hoyEnBarberia } from '@/components/booking/wizard/formato'
+import {
+  conMayusculaInicial,
+  fechaLocal,
+  hoyEnBarberia,
+} from '@/components/booking/wizard/formato'
 import { useBloqueosStore } from '@/stores/useBloqueosStore'
 import { listarBarberos, type Barbero, type Bloqueo } from '@/lib/reservaApi'
 import {
@@ -43,12 +47,14 @@ const HORA_FIN_DIA = '20:00'
 function formatearFecha(fecha: string) {
   if (!fecha) return 'Selecciona una fecha'
   const [anio, mes, dia] = fecha.split('-').map(Number)
-  return new Date(anio, mes - 1, dia).toLocaleDateString('es-CO', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
+  return conMayusculaInicial(
+    new Date(anio, mes - 1, dia).toLocaleDateString('es-CO', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  )
 }
 
 function formatearHora(hora: string) {
@@ -106,7 +112,7 @@ function SelectorFecha({
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             Fecha seleccionada
           </span>
-          <span className="mt-0.5 block truncate text-sm font-bold capitalize text-slate-800 dark:text-white">
+          <span className="mt-0.5 block truncate text-sm font-bold text-slate-800 dark:text-white">
             {fecha ? formatearFecha(fecha) : 'Seleccionar fecha'}
           </span>
         </span>
@@ -131,8 +137,8 @@ function SelectorFecha({
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <h3 className="text-sm font-extrabold capitalize text-slate-800 dark:text-white">
-              {nombreMes}
+            <h3 className="text-sm font-extrabold text-slate-800 dark:text-white">
+              {conMayusculaInicial(nombreMes)}
             </h3>
             <button
               type="button"
@@ -720,7 +726,7 @@ export function BloqueosManager() {
                       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="flex min-w-0 items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/70">
                           <CalendarDays className="h-4 w-4 shrink-0 text-amber-500" />
-                          <span className="truncate text-[11px] font-semibold capitalize text-slate-600 dark:text-slate-300">
+                          <span className="truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             {formatearFecha(b.fecha)}
                           </span>
                         </div>
@@ -955,7 +961,7 @@ export function BloqueosManager() {
                 <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-amber-300">
                   <Sparkles className="h-3.5 w-3.5" /> Resumen
                 </div>
-                <p className="text-xs font-bold capitalize">
+                <p className="text-xs font-bold">
                   {fecha ? formatearFecha(fecha) : 'Selecciona una fecha'}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-300">
@@ -1054,7 +1060,7 @@ export function BloqueosManager() {
                 <p className="text-sm font-extrabold text-slate-800 dark:text-white">
                   {bloqueoSeleccionado.motivo}
                 </p>
-                <p className="mt-2 flex items-center gap-2 text-[11px] capitalize text-slate-500 dark:text-slate-400">
+                <p className="mt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <CalendarDays className="h-3.5 w-3.5 text-amber-500" />
                   {formatearFecha(bloqueoSeleccionado.fecha)}
                 </p>

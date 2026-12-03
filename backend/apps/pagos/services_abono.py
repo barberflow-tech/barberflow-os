@@ -209,6 +209,31 @@ def cancelar_retencion(cita: Cita, momento: datetime) -> Abono | None:
 
 
 @transaction.atomic
+def cancelar_pago(referencia: str, *, ahora: datetime | None = None) -> Abono:
+    """El cliente abandona el pago: libera la franja sin penalizarlo (SCRUM-95).
+
+    Solo actua sobre un abono PENDING con la cita todavia retenida, y lo decide con
+    ambas filas bloqueadas: si un pago aprobado llego antes, la cita confirmada no
+    se toca (por eso no se reutiliza `cancelar_cita`, que la cancelaria).
+    """
+    candidato = Abono.objects.only("cita_id").get(reference=referencia)
+    cita = Cita.objects.select_for_update().get(pk=candidato.cita_id)
+    abono = Abono.objects.select_for_update().get(pk=candidato.pk)
+    if abono.status != EstadoAbono.PENDING:
+        return abono
+
+    momento = ahora if ahora is not None else timezone.now()
+    if cita.status != Cita.Estado.AWAITING_DEPOSIT:
+        return _aplicar_estado(cita, abono, EstadoAbono.EXPIRED, momento)
+
+    abono = cancelar_retencion(cita, momento)
+    cita.status = Cita.Estado.CANCELLED
+    cita.cancelled_at = momento
+    cita.save(update_fields=["status", "cancelled_at", "updated_at"])
+    return abono
+
+
+@transaction.atomic
 def registrar_abono_manual(
     *,
     referencia: str,

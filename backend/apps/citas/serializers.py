@@ -135,6 +135,9 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
     # Solo si la afecta un bloqueo: el motivo del bloqueo es interno y no se expone.
     affected_by_block = serializers.SerializerMethodField()
 
+    # Abono por pagar de una cita retenida (HU-20); None en las demas.
+    deposit = serializers.SerializerMethodField()
+
     class Meta:
         model = Cita
         fields = [
@@ -148,6 +151,7 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
             "reschedule_deadline",
             "min_notice_hours",
             "affected_by_block",
+            "deposit",
         ]
         read_only_fields = fields
 
@@ -156,6 +160,11 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
 
     def get_min_notice_hours(self, cita) -> int:
         return ANTICIPACION_MINIMA_HORAS
+
+    def get_deposit(self, cita) -> dict | None:
+        if cita.status != Cita.Estado.AWAITING_DEPOSIT:
+            return None
+        return AbonoSerializer(cita.abono).data
 
     def get_affected_by_block(self, cita) -> bool:
         return cita.affected_by_block_id is not None

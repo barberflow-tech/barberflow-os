@@ -1,6 +1,7 @@
+from django.conf import settings
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,6 +16,7 @@ from .services_abono import (
     AbonoNoRegistrableError,
     AbonoVencidoError,
     aplicar_resultado,
+    cancelar_pago,
     registrar_abono_manual,
 )
 
@@ -52,6 +54,61 @@ class WebhookAbonoView(APIView):
         except Abono.DoesNotExist as exc:
             raise NotFound("Referencia de abono desconocida.") from exc
         return Response({"reference": abono.reference, "status": abono.status})
+
+
+class PasarelaNoDisponible(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "La pasarela de pagos de pruebas no está disponible."
+    default_code = "pasarela_no_disponible"
+
+
+def _abono_propio(usuario, referencia: str) -> Abono:
+    """El abono de una cita del usuario; uno ajeno responde igual que uno inexistente."""
+    abono = Abono.objects.filter(reference=referencia, cita__client=usuario).first()
+    if abono is None:
+        raise NotFound("El abono no existe.")
+    return abono
+
+
+class ConsultarAbonoView(APIView):
+    """GET /api/v1/deposits/{referencia}: el cliente consulta su abono (SCRUM-95)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, referencia: str):
+        abono = _abono_propio(request.user, referencia)
+        return Response(AbonoSerializer(abono).data)
+
+
+class PagoClienteSerializer(serializers.Serializer):
+    result = serializers.ChoiceField(
+        choices=[EstadoAbono.APPROVED, EstadoAbono.REJECTED, EstadoAbono.CANCELLED]
+    )
+
+
+class PagarAbonoView(APIView):
+    """POST /api/v1/deposits/{referencia}/pay: pago en la pasarela de pruebas (SCRUM-95).
+
+    No cobra dinero real: el cliente dueno de la cita elige el resultado
+    (`APPROVED`, `REJECTED` o `CANCELLED`). Disponible solo con la pasarela
+    simulada configurada (503 si falta su token). Repetir un abono ya cerrado
+    devuelve su estado sin cambiarlo.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, referencia: str):
+        abono = _abono_propio(request.user, referencia)
+        if not settings.PASARELA_WEBHOOK_TOKEN:
+            raise PasarelaNoDisponible()
+        entrada = PagoClienteSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        resultado = EstadoAbono(entrada.validated_data["result"])
+        if resultado == EstadoAbono.CANCELLED:
+            abono = cancelar_pago(abono.reference)
+        else:
+            abono = aplicar_resultado(abono.reference, resultado)
+        return Response(AbonoSerializer(abono).data)
 
 
 class RegistrarAbonoManualView(APIView):

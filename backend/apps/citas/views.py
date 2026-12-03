@@ -20,6 +20,7 @@ from apps.barberias.models import barberia_de
 from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
+from apps.pagos.models import EstadoAbono
 from apps.usuarios.models import Rol, rol_de
 from apps.usuarios.permissions import HasRole, SoloBarbero
 
@@ -136,7 +137,8 @@ class CrearCitaView(APIView):
 
     GET exige sesion y devuelve las citas activas (PENDING o CONFIRMED) del
     usuario que aun no terminaron, de la mas proxima a la mas lejana: es lo que
-    el perfil muestra para cancelar o reprogramar (HU-03).
+    el perfil muestra para cancelar o reprogramar (HU-03). Incluye las retenidas
+    cuyo abono aun se puede pagar (AWAITING_DEPOSIT, con `deposit`, HU-20).
 
     POST crea una cita: CONFIRMED, o AWAITING_DEPOSIT con el abono a pagar si el
     riesgo del cliente supera el umbral (HU-20; la respuesta trae `deposit_required`
@@ -156,13 +158,20 @@ class CrearCitaView(APIView):
         return super().get_permissions()
 
     def get(self, request):
+        ahora = timezone.now()
+        # Una retencion solo se lista mientras su abono aun se puede pagar (HU-20).
+        por_pagar = Q(
+            status=Cita.Estado.AWAITING_DEPOSIT,
+            start_at__gt=ahora,
+            abono__status=EstadoAbono.PENDING,
+            abono__expires_at__gt=ahora,
+        )
         citas = (
-            Cita.objects.filter(
-                client=request.user,
-                status__in=[Cita.Estado.PENDING, Cita.Estado.CONFIRMED],
-                end_at__gt=timezone.now(),
+            Cita.objects.filter(client=request.user, end_at__gt=ahora)
+            .filter(
+                Q(status__in=[Cita.Estado.PENDING, Cita.Estado.CONFIRMED]) | por_pagar
             )
-            .select_related("service", "barber")
+            .select_related("service", "barber", "abono")
             .prefetch_related("barber__horarios")
             .order_by("start_at", "pk")
         )

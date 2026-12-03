@@ -104,3 +104,37 @@ describe('crearCita y el abono (SCRUM-94)', () => {
     expect(cita.abono).toBeUndefined()
   })
 })
+
+describe('crearCita con un abono ya pendiente (SCRUM-95)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('Dado un abono pendiente, Cuando intenta reservar otra cita, Entonces se le explica que lo pague en «Mis citas»', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        json(
+          {
+            code: 'ACTIVE_DEPOSIT_HOLD',
+            deposit: { amount: '25000.00', expires_at: '2099-11-04T13:45:00Z' },
+          },
+          409,
+        ),
+      ),
+    )
+
+    await expect(
+      crearCita({ servicioId: 2, barberoId: 1, inicio: '2099-11-05T09:00:00-05:00' }),
+    ).rejects.toThrow(/abono pendiente de \$\s?25\.000.*Mis citas.*08:45/)
+  })
+
+  it('Dado una franja ocupada, Cuando reserva, Entonces se mantiene el aviso de horario ocupado', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => json({ detail: 'ocupada' }, 409)),
+    )
+
+    await expect(
+      crearCita({ servicioId: 2, barberoId: 1, inicio: '2099-11-05T09:00:00-05:00' }),
+    ).rejects.toThrow(/acaba de ocupar/)
+  })
+})

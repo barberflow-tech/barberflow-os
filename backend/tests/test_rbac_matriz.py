@@ -163,6 +163,8 @@ CASOS = [
     ),
     # Barberos y sus servicios: el listado es publico; asignar es del admin.
     ("get", "/api/v1/barbers", None, todos(200)),
+    ("get", "/api/v1/barbers/candidates", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/barbers", {}, por_rol(401, 403, 403, 400)),
     (
         "patch",
         "/api/v1/barbers/{propio}/commission",
@@ -215,6 +217,7 @@ RUTAS_REVISADAS = {
     "catalogo:service-detail",
     "barberos:barber-portfolio-upload",
     "barberos:barber-list",
+    "barberos:barber-candidates",
     "barberos:barber-my-services",
     "barberos:barber-commission",
     "barberos:barber-services",

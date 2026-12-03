@@ -42,6 +42,20 @@ describe('Agenda del barbero (SCRUM-75)', () => {
     vi.unstubAllGlobals()
   })
 
+  it('Dado un barbero en su agenda, cuando cierra sesión, entonces sale de su cuenta', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => respuesta([])),
+    )
+    abrir('/barbero/agenda')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    // El aviso de «sesión cerrada» es global: no debe llegar a la prueba siguiente.
+    useAuthStore.getState().descartarSesionCerrada()
+  })
+
   it.each(['/bienvenida', '/barbero/portafolio'])(
     'Dado un barbero en %s, cuando abre su agenda, entonces puede llegar al estado vacío',
     async (ruta) => {
@@ -82,6 +96,7 @@ describe('Agenda del barbero (SCRUM-75)', () => {
     abrir('/barbero/agenda')
 
     expect(await screen.findByText('Ana Ruiz')).toBeInTheDocument()
+    expect(fetchMock.mock.calls[0][0]).toContain('/mine?include_overdue=1')
     expect(screen.getByText('3001234567')).toBeInTheDocument()
     expect(screen.getByText('Corte clásico')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Completar cita' }))

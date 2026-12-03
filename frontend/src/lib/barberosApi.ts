@@ -71,6 +71,37 @@ export async function asignarServiciosApi(
   return (await response.json()) as BarberoApi
 }
 
+/** Usuario con rol barbero que todavía no tiene ficha. */
+export interface CandidatoBarbero {
+  user_id: number
+  name: string
+  email: string
+}
+
+export async function listarCandidatosApi(): Promise<CandidatoBarbero[]> {
+  const response = await pedir(`${API_URL}/api/v1/barbers/candidates`, {
+    headers: autorizacion(),
+  })
+  if (!response.ok) {
+    throw new BarberosError('No se pudo consultar quién falta por dar de alta.')
+  }
+  return (await response.json()) as CandidatoBarbero[]
+}
+
+/** El admin crea la ficha de barbero de un usuario que ya tiene ese rol. */
+export async function altaBarberoApi(
+  userId: number,
+  name: string,
+): Promise<BarberoApi> {
+  const response = await pedir(`${API_URL}/api/v1/barbers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...autorizacion() },
+    body: JSON.stringify({ user_id: userId, name }),
+  })
+  if (!response.ok) throw new BarberosError('No se pudo dar de alta al barbero.')
+  return (await response.json()) as BarberoApi
+}
+
 /** Trabajos que ve el cliente, filtrables por barbero y por servicio. */
 export async function listarPortafolioPublicoApi(filtros: {
   barberoId?: number

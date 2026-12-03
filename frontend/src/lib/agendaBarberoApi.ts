@@ -42,9 +42,10 @@ async function solicitar(url: string, method = 'GET', signal?: AbortSignal) {
   return respuesta
 }
 
+/** Incluye las confirmadas de días anteriores que siguen sin completar. */
 export async function listarAgenda(signal: AbortSignal): Promise<CitaAgenda[]> {
   return (await (
-    await solicitar(`${CITAS}/mine`, 'GET', signal)
+    await solicitar(`${CITAS}/mine?include_overdue=1`, 'GET', signal)
   ).json()) as CitaAgenda[]
 }
 

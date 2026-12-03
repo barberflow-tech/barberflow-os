@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarPlus, Moon, Sun, Sunset } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { botonPrimario, titulo } from '@/components/booking/wizard/estilos'
+import { fechaLarga } from '@/components/booking/wizard/formato'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
 import { AvisoCita, type Aviso } from '@/components/perfil/AvisoCita'
@@ -98,7 +99,7 @@ export function PerfilPage() {
     setAviso({
       tipo: 'exito',
       titulo: 'Cita reprogramada',
-      detalle: `Tu cita de ${aReprogramar.servicio.nombre} quedó para el ${fecha} a las ${hora}.`,
+      detalle: `Tu cita de ${aReprogramar.servicio.nombre} quedó para el ${fechaLarga(fecha)} a las ${hora}.`,
     })
     setAReprogramar(null)
   }

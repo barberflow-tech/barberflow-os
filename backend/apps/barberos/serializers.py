@@ -212,3 +212,10 @@ class PorcentajeComisionSerializer(serializers.ModelSerializer):
         instance.commission_percent = validated_data["commission_percent"]
         instance.save(update_fields=["commission_percent", "updated_at"])
         return instance
+
+
+class AltaBarberoSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField(min_value=1)
+    name = serializers.CharField(
+        max_length=150, required=False, allow_blank=True, default=""
+    )

@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.barberos.models import Barbero
 from apps.catalogo.models import Servicio
+from apps.pagos.serializers import AbonoSerializer
 from apps.usuarios.models import nombre_de
 
 from .models import BloqueoAgenda, Cita
@@ -74,6 +75,29 @@ class CitaSerializer(serializers.ModelSerializer):
         model = Cita
         fields = ["id", "status", "barber", "service", "start_at", "end_at", "price"]
         read_only_fields = fields
+
+
+class CitaReservadaSerializer(CitaSerializer):
+    """Respuesta de POST /api/v1/appointments: la cita y, si hace falta, su abono.
+
+    `deposit_required` avisa que la cita espera un abono (HU-20) y `deposit` trae
+    la referencia, el monto y el vencimiento de la retencion; sin abono es None.
+    """
+
+    deposit_required = serializers.SerializerMethodField()
+    deposit = serializers.SerializerMethodField()
+
+    class Meta(CitaSerializer.Meta):
+        fields = [*CitaSerializer.Meta.fields, "deposit_required", "deposit"]
+        read_only_fields = fields
+
+    def get_deposit_required(self, cita: Cita) -> bool:
+        return cita.status == Cita.Estado.AWAITING_DEPOSIT
+
+    def get_deposit(self, cita: Cita) -> dict | None:
+        if cita.status != Cita.Estado.AWAITING_DEPOSIT:
+            return None
+        return AbonoSerializer(cita.abono).data
 
 
 class ServicioDeCitaSerializer(serializers.ModelSerializer):

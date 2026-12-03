@@ -50,6 +50,18 @@ curl -X POST http://localhost:5000/api/v1/deposits/webhook \
   posterior al vencimiento deja la cita cancelada aunque aún no haya corrido
   el comando de expiración.
 
+## Pago del abono por el cliente (HU-20, SCRUM-95)
+
+El cliente dueño de la cita, con sesión, usa la pasarela de pruebas desde la app:
+
+- `GET /api/v1/deposits/{reference}` devuelve su abono y estado.
+- `POST /api/v1/deposits/{reference}/pay` con `{"result": "APPROVED"}`, `REJECTED` o
+  `CANCELLED`. Aprobar confirma la cita; los otros dos liberan la franja sin
+  penalizar. No hay cobro real y responde 503 si `PASARELA_WEBHOOK_TOKEN` está vacío.
+
+Un abono ajeno responde 404. `GET /api/v1/appointments` incluye la retención vigente
+(`status: "AWAITING_DEPOSIT"` con `deposit`) para retomar el pago desde «Mis citas».
+
 ## Abono automático al reservar (HU-20, SCRUM-92)
 
 `POST /api/v1/appointments` lee el `RiskScore` del cliente y decide:

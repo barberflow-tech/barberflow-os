@@ -64,6 +64,14 @@ CASOS = [
         None,
         por_rol(401, 403, 403, 404),
     ),
+    # Abono del cliente (SCRUM-95): cualquier sesion, acotado a sus propias citas.
+    ("get", "/api/v1/deposits/sim-desconocida", None, por_rol(401, 404, 404, 404)),
+    (
+        "post",
+        "/api/v1/deposits/sim-desconocida/pay",
+        {"result": "APPROVED"},
+        por_rol(401, 404, 404, 404),
+    ),
     # Cuenta y sesion: publicas.
     ("post", "/api/v1/auth/register", {}, todos(400)),
     ("post", "/api/v1/auth/login", {}, todos(400)),
@@ -204,6 +212,8 @@ CASOS = [
 RUTAS_REVISADAS = {
     "pagos:webhook-abono",
     "pagos:registrar-abono",
+    "pagos:consultar-abono",
+    "pagos:pagar-abono",
     "usuarios:register",
     "usuarios:login",
     "usuarios:logout",

@@ -5,9 +5,11 @@ de HU-02) solo traduce HTTP <-> llamadas a este modulo.
 """
 
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -23,13 +25,27 @@ from apps.barberos.models import Barbero
 from apps.catalogo.models import Servicio
 from apps.notificaciones.models import EmailDelivery
 from apps.notificaciones.services import send_notification_email
+from apps.pagos.abonos import (
+    calcular_monto_abono,
+    calcular_vencimiento,
+    requiere_abono,
+)
+from apps.pagos.configuracion import (
+    minutos_retencion,
+    porcentaje_abono,
+    umbral_riesgo,
+)
+from apps.pagos.services_abono import (
+    cancelar_retencion,
+    crear_abono,
+    expirar_retenciones_vencidas,
+)
 from apps.puntajes.services import recalcular_puntaje_cliente
 
 from .models import BloqueoAgenda, Cita
 
 RESTRICCION_SOLAPAMIENTO = "cita_sin_solapamiento_por_barbero"
-# Hasta este puntaje de riesgo la reserva se confirma sola (SmartGuard).
-RIESGO_MAXIMO_SIN_CONFIRMACION = 30
+RESTRICCION_RETENCION = "cita_una_retencion_por_cliente_barberia"
 
 # HU-03: con la antelacion minima o menos una cancelacion es tardia (HU-19) y la
 # reprogramacion no se permite. "Mas de N h" es estricto: N h justas no basta.
@@ -79,6 +95,28 @@ class ReprogramacionTardiaError(CitaError):
     """Falta la antelacion minima o menos: ya no se puede reprogramar."""
 
 
+class RetencionActivaError(CitaError):
+    """El cliente ya retiene una franja de esta barberia esperando su abono (HU-20).
+
+    Lleva los datos del abono pendiente para que la interfaz pueda retomarlo.
+    """
+
+    def __init__(self, *, referencia: str, vence_en: datetime, monto: Decimal) -> None:
+        super().__init__(
+            "Ya tienes una reserva esperando abono. Págala o espera a que venza."
+        )
+        self.referencia = referencia
+        self.vence_en = vence_en
+        self.monto = monto
+
+
+class AbonoNoDisponibleError(CitaError):
+    """No se pudo iniciar el cobro del abono (p. ej. pasarela sin configurar).
+
+    La reserva no se crea: con riesgo alto nunca se confirma una cita sin abono.
+    """
+
+
 def crear_cita(
     *,
     cliente,
@@ -91,9 +129,12 @@ def crear_cita(
 ) -> Cita:
     """Crea una cita de forma atomica (HU-02).
 
-    Queda CONFIRMED si el cliente tiene un riesgo de 30 o menos o es un
-    visitante sin cuenta; con mas riesgo queda PENDING hasta que pueda exigirse
-    el abono (SCRUM-92).
+    Queda CONFIRMED si el cliente tiene un riesgo igual o menor al umbral (30) o es
+    un visitante sin cuenta. Con mas riesgo queda EN ESPERA DE ABONO: se exige el
+    50 % del precio (al peso entero) y la franja se retiene 15 minutos; si el abono
+    no llega, el job o la siguiente reserva la liberan (HU-20, SCRUM-92). Un
+    cliente retiene una sola franja por barberia a la vez. Los tres parametros
+    salen de `apps.pagos.configuracion`.
 
     Bloquea la fila del barbero con SELECT ... FOR UPDATE, de modo que las
     reservas concurrentes de un mismo barbero se ejecutan de una en una, y
@@ -114,7 +155,8 @@ def crear_cita(
     if inicio <= timezone.now():
         raise HorarioInvalidoError("La cita debe ser en el futuro.")
 
-    estado = _estado_inicial(cliente)
+    # Se lee antes de bloquear al barbero para no cruzar bloqueos de filas.
+    puntaje = _puntaje_del_cliente(cliente)
 
     try:
         with transaction.atomic():
@@ -134,6 +176,12 @@ def crear_cita(
 
             fin = inicio + timedelta(minutes=servicio.duration_minutes)
 
+            # Una retencion vencida cuyo job aun no corrio no debe ocupar la franja.
+            expirar_retenciones_vencidas(barbero_id=barbero.pk)
+            monto_abono = _monto_del_abono(puntaje, servicio)
+            if monto_abono is not None:
+                _validar_sin_retencion_activa(cliente, barberia)
+
             # Con la fila bloqueada, se ven las citas y bloqueos confirmados
             # por las transacciones anteriores para el mismo barbero.
             if (
@@ -144,7 +192,7 @@ def crear_cita(
                     "La franja seleccionada ya no esta disponible."
                 )
 
-            return Cita.objects.create(
+            cita = Cita.objects.create(
                 barberia=barberia,
                 client=cliente,
                 contact_name=contacto_nombre,
@@ -153,28 +201,100 @@ def crear_cita(
                 service=servicio,
                 start_at=inicio,
                 end_at=fin,
-                status=estado,
+                status=(
+                    Cita.Estado.CONFIRMED
+                    if monto_abono is None
+                    else Cita.Estado.PENDING
+                ),
                 price=servicio.price,
             )
+            if monto_abono is not None:
+                _retener_franja(cita, monto_abono, puntaje)
+            return cita
     except IntegrityError as exc:
         # Se captura fuera del atomic: la transaccion ya hizo ROLLBACK.
-        if _restriccion_violada(exc) == RESTRICCION_SOLAPAMIENTO:
+        restriccion = _restriccion_violada(exc)
+        if restriccion == RESTRICCION_SOLAPAMIENTO:
             raise FranjaNoDisponibleError(
                 "La franja seleccionada ya no esta disponible."
             ) from exc
+        if restriccion == RESTRICCION_RETENCION:
+            # Dos reservas simultaneas del mismo cliente: gano la otra.
+            pendiente = _retencion_pendiente(cliente, barberia)
+            if pendiente is None:
+                # La retencion termino entre el choque y esta consulta: reintentar.
+                raise FranjaNoDisponibleError(
+                    "La reserva no se pudo completar. Intenta de nuevo."
+                ) from exc
+            raise _error_de_retencion(pendiente) from exc
         raise
 
 
-def _estado_inicial(cliente) -> str:
-    """Estado de una reserva nueva segun el riesgo del cliente.
+def _puntaje_del_cliente(cliente) -> int | None:
+    """Riesgo del cliente (0 a 100); None si es un visitante sin cuenta, que no tiene."""
+    if cliente is None:
+        return None
+    puntaje, _ = recalcular_puntaje_cliente(cliente.pk)
+    return puntaje.valor
 
-    Se calcula antes de bloquear al barbero para no cruzar bloqueos de filas.
+
+def _monto_del_abono(puntaje: int | None, servicio: Servicio) -> Decimal | None:
+    """Abono que exige la reserva, o None si no se exige.
+
+    No se exige a visitantes (sin puntaje), a clientes de riesgo igual o menor al
+    umbral, ni cuando el 50 % redondeado al peso da cero (servicio sin costo).
     """
-    if cliente is not None:
-        puntaje, _ = recalcular_puntaje_cliente(cliente.pk)
-        if puntaje.valor > RIESGO_MAXIMO_SIN_CONFIRMACION:
-            return Cita.Estado.PENDING
-    return Cita.Estado.CONFIRMED
+    if puntaje is None or not requiere_abono(puntaje, umbral_riesgo()):
+        return None
+    monto = calcular_monto_abono(servicio.price, porcentaje_abono())
+    return monto if monto > 0 else None
+
+
+def _retencion_pendiente(cliente, barberia: Barberia) -> Cita | None:
+    """La cita del cliente que espera su abono en esa barberia, si la hay."""
+    return (
+        Cita.objects.select_related("abono")
+        .filter(client=cliente, barberia=barberia, status=Cita.Estado.AWAITING_DEPOSIT)
+        .first()
+    )
+
+
+def _error_de_retencion(cita: Cita) -> RetencionActivaError:
+    return RetencionActivaError(
+        referencia=cita.abono.reference,
+        vence_en=cita.abono.expires_at,
+        monto=cita.abono.amount,
+    )
+
+
+def _validar_sin_retencion_activa(cliente, barberia: Barberia) -> None:
+    """Un cliente retiene una sola franja por barberia: libera lo vencido y revisa."""
+    expirar_retenciones_vencidas(cliente_id=cliente.pk)
+    cita = _retencion_pendiente(cliente, barberia)
+    if cita is not None:
+        raise _error_de_retencion(cita)
+
+
+def _retener_franja(cita: Cita, monto: Decimal, puntaje: int) -> None:
+    """Pide el abono a la pasarela y deja la cita en espera, reteniendo su franja.
+
+    Si no se puede cobrar, la excepcion deshace toda la reserva: con riesgo alto no
+    se crea una cita sin abono.
+    """
+    vence_en = calcular_vencimiento(timezone.now(), cita.start_at, minutos_retencion())
+    try:
+        crear_abono(
+            cita_id=cita.pk,
+            barberia_id=cita.barberia_id,
+            monto=monto,
+            expira_en=vence_en,
+            puntaje=puntaje,
+        )
+    except ValidationError as exc:
+        raise HorarioInvalidoError("La cita debe ser en el futuro.") from exc
+    except ValueError as exc:
+        raise AbonoNoDisponibleError("No se pudo iniciar el cobro del abono.") from exc
+    cita.refresh_from_db(fields=["status", "updated_at"])
 
 
 def _restriccion_violada(exc: IntegrityError) -> str | None:
@@ -287,20 +407,28 @@ def cancelar_cita(
     cancelar solo libera la franja, nunca la ocupa.
 
     Cancelar siempre se permite al propietario; con la antelación mínima o menos
-    se registra como cancelación tardía. `ahora` se toma ya con el bloqueo
-    adquirido (o lo inyecta el llamador, para probar el borde exacto).
+    se registra como cancelación tardía. Una cita en espera de abono (HU-20) se
+    cancela igual pero nunca es tardía: no hay abono pagado, así que cuenta como
+    una expiración, libera la franja y no cambia el puntaje del cliente. `ahora`
+    se toma ya con el bloqueo adquirido (o lo inyecta el llamador, para probar el
+    borde exacto).
     """
     cita = obtener_cita_id(cita_id)
     validar_propietario_cita(cita, usuario)
 
     with transaction.atomic():
         cita = _bloquear_cita(cita_id)
-        validar_estado_modificable(cita)
         momento = ahora if ahora is not None else timezone.now()
-        validar_cita_no_iniciada(cita, momento)
+        en_espera = cita.status == Cita.Estado.AWAITING_DEPOSIT
+        if en_espera:
+            # Retencion sin abono pagado: se trata como una expiracion (HU-20).
+            cancelar_retencion(cita, momento)
+        else:
+            validar_estado_modificable(cita)
+            validar_cita_no_iniciada(cita, momento)
 
         liberar_franja_horaria(cita, momento)
-        if not tiene_anticipacion_minima(cita.start_at, momento):
+        if not en_espera and not tiene_anticipacion_minima(cita.start_at, momento):
             registrar_cancelacion_tardia(cita)
 
         cita.save(
@@ -448,6 +576,8 @@ def reprogramar_cita(
 
             momento = ahora if ahora is not None else timezone.now()
             validar_reprogramacion(cita, nuevo_inicio, momento)
+            # Una retencion vencida (job sin correr) no debe bloquear la nueva franja.
+            expirar_retenciones_vencidas(barbero_id=barbero.pk)
             reservar_franja_horaria(cita, barbero, nuevo_inicio)
 
             # Reprogramar resuelve el aviso de bloqueo: la cita ya no está afectada.

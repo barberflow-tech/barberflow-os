@@ -31,6 +31,7 @@ from .serializers import (
     CitaCanceladaSerializer,
     CitaHistorialSerializer,
     CitaPerfilSerializer,
+    CitaReservadaSerializer,
     CitaSerializer,
     CrearCitaSerializer,
     DisponibilidadQuerySerializer,
@@ -67,6 +68,37 @@ class ReservaEnConflicto(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "La franja seleccionada ya no esta disponible."
     default_code = "franja_no_disponible"
+
+
+class RetencionActiva(APIException):
+    """El cliente ya retiene una franja de esta barberia esperando su abono (409).
+
+    La respuesta lleva el abono pendiente para que la interfaz lo retome.
+    """
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "retencion_activa"
+
+    def __init__(self, error: services.RetencionActivaError):
+        super().__init__(
+            detail={
+                "detail": str(error),
+                "code": "ACTIVE_DEPOSIT_HOLD",
+                "deposit": {
+                    "reference": error.referencia,
+                    "amount": str(error.monto),
+                    "expires_at": error.vence_en.isoformat(),
+                },
+            }
+        )
+
+
+class AbonoNoDisponible(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = (
+        "No pudimos iniciar el cobro del abono. Intenta de nuevo en unos minutos."
+    )
+    default_code = "abono_no_disponible"
 
 
 class ErrorAlGuardarCita(APIException):
@@ -106,10 +138,13 @@ class CrearCitaView(APIView):
     usuario que aun no terminaron, de la mas proxima a la mas lejana: es lo que
     el perfil muestra para cancelar o reprogramar (HU-03).
 
-    POST crea una cita PENDING. Es publica: con sesion la cita queda a nombre del usuario (acotada a su
+    POST crea una cita: CONFIRMED, o AWAITING_DEPOSIT con el abono a pagar si el
+    riesgo del cliente supera el umbral (HU-20; la respuesta trae `deposit_required`
+    y `deposit`). Es publica: con sesion la cita queda a nombre del usuario (acotada a su
     barberia, 403 si no tiene) y guarda el contacto si se envia; sin sesion exige nombre y celular de contacto
-    y se limita por IP. Los errores usan el formato estandar de DRF
-    ({"detail": ...} o errores por campo).
+    y se limita por IP. 409 si la franja esta ocupada o si el cliente ya retiene otra
+    en esa barberia (`ACTIVE_DEPOSIT_HOLD`); 503 si no se puede cobrar el abono. Los
+    errores usan el formato estandar de DRF ({"detail": ...} o errores por campo).
     """
 
     permission_classes = [AllowAny]
@@ -159,6 +194,12 @@ class CrearCitaView(APIView):
             )
         except services.FranjaNoDisponibleError as exc:
             raise ReservaEnConflicto(str(exc)) from exc
+        except services.RetencionActivaError as exc:
+            raise RetencionActiva(exc) from exc
+        except services.AbonoNoDisponibleError as exc:
+            # Falla cerrada: con riesgo alto no se reserva sin poder cobrar el abono.
+            logger.error("No se pudo iniciar el cobro del abono: %s", exc)
+            raise AbonoNoDisponible() from exc
         except (services.HorarioInvalidoError, services.RecursoInactivoError) as exc:
             # Estado que cambio entre la validacion y el bloqueo.
             raise ValidationError({"detail": str(exc)}) from exc
@@ -167,7 +208,9 @@ class CrearCitaView(APIView):
             logger.exception("Fallo al guardar la cita")
             raise ErrorAlGuardarCita() from exc
 
-        return Response(CitaSerializer(cita).data, status=status.HTTP_201_CREATED)
+        return Response(
+            CitaReservadaSerializer(cita).data, status=status.HTTP_201_CREATED
+        )
 
 
 class HistorialCitasView(APIView):

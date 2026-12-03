@@ -15,6 +15,12 @@ from apps.citas.services import crear_cita
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def pasarela_configurada(settings):
+    # El abono se cobra con la pasarela simulada, que exige este token.
+    settings.PASARELA_WEBHOOK_TOKEN = "token-ficticio-scrum92"
+
+
 @pytest.fixture
 def barbero():
     barberia = Barberia.objects.create(name="Barberia Centro")
@@ -74,7 +80,8 @@ def reservar(cliente, barbero, servicio, **contacto):
         (0, Cita.Estado.CONFIRMED),
         # Dos cancelaciones tardías dan exactamente 30, que aún no es riesgo.
         (2, Cita.Estado.CONFIRMED),
-        (3, Cita.Estado.PENDING),
+        # Con 45 puntos supera el umbral: la cita espera el abono (SCRUM-92).
+        (3, Cita.Estado.AWAITING_DEPOSIT),
     ],
 )
 def test_el_riesgo_decide_si_la_reserva_queda_confirmada(
@@ -86,7 +93,7 @@ def test_el_riesgo_decide_si_la_reserva_queda_confirmada(
     # Cuando reserva
     cita = reservar(cliente, barbero, servicio)
 
-    # Entonces con 30 puntos o menos queda confirmada y con más, pendiente
+    # Entonces con 30 puntos o menos queda confirmada y con más, en espera de abono
     assert cita.status == estado
 
 

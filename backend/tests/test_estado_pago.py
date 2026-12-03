@@ -37,7 +37,7 @@ def test_estado_pagada_gana_sobre_el_abono(monkeypatch):
     assert services.estado_de_pago(Cita(status=Cita.Estado.PAID)) == EstadoPago.PAID
 
 
-def test_el_abono_vale_cero_hasta_que_hu_20_lo_registre():
+def test_una_cita_sin_guardar_no_tiene_abono():
     assert services.monto_abonado(Cita()) == Decimal("0")
 
 

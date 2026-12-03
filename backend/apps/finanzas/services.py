@@ -16,6 +16,7 @@ from apps.barberias.models import Barberia, barberia_de
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero
 from apps.citas.models import Cita
+from apps.pagos.models import Abono, EstadoAbono
 from apps.usuarios.models import Rol, nombre_de, rol_de
 
 from .comisiones import calcular_monto_comision
@@ -58,12 +59,19 @@ def formatear_codigo_recibo(numero: int) -> str:
 
 
 def monto_abonado(cita: Cita) -> Decimal:
-    """Abono aprobado de la cita. Cero hasta que HU-20 registre los abonos.
+    """Monto del abono APROBADO de la cita (HU-20); cero si no tiene o sigue pendiente.
 
-    Es el unico punto que hay que conectar para que `estado_de_pago` empiece a
-    devolver `PARTIAL`.
+    Un abono pendiente, vencido o cancelado no cuenta: solo el pagado hace que
+    `estado_de_pago` devuelva `PARTIAL`. Una cita sin guardar no tiene abono.
     """
-    return Decimal("0")
+    if cita.pk is None:
+        return Decimal("0")
+    monto = (
+        Abono.objects.filter(cita_id=cita.pk, status=EstadoAbono.APPROVED)
+        .values_list("amount", flat=True)
+        .first()
+    )
+    return monto if monto is not None else Decimal("0")
 
 
 def estado_de_pago(cita: Cita) -> EstadoPago:

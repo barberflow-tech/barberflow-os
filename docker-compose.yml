@@ -36,6 +36,26 @@ services:
       - "host.docker.internal:host-gateway"
     command: sh -c "while true; do python manage.py enviar_recordatorios; sleep 600; done"
 
+  # Expiracion de abonos (HU-20): ejecuta `expirar_abonos` cada minuto para cancelar
+  # las citas cuyo abono no llego y liberar su franja. Es opcional y solo para pruebas
+  # locales (no arranca con `docker compose up`):
+  #   docker compose --profile abonos up -d abonos
+  # La reserva ya libera por su cuenta las franjas vencidas; este servicio limpia las
+  # que nadie vuelve a pedir. En Staging/produccion lo hace un Cron Job de Render.
+  abonos:
+    profiles: ["abonos"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: barberflow_abonos
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: sh -c "while true; do python manage.py expirar_abonos; sleep 60; done"
+
   # Servicio Frontend (React 19 + Vite)
   frontend:
     build:

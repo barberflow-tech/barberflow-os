@@ -11,7 +11,7 @@ from apps.catalogo.models import Servicio
 from apps.citas.models import Cita
 
 URL = "/api/v1/services"
-MOCK_BARBERIA_NAME = "BarberFlow Demo (contexto temporal)"
+MOCK_BARBERIA_NAME = "Thiago Barber"
 
 
 @pytest.fixture

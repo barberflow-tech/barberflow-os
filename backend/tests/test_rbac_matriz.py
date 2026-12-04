@@ -55,6 +55,16 @@ def por_rol(anonimo: int, cliente: int, barbero: int, admin: int) -> dict[str, i
 CASOS = [
     ("get", "/api/v1/scores/me", None, por_rol(401, 200, 403, 403)),
     ("get", "/api/v1/scores/clients", None, por_rol(401, 403, 403, 200)),
+    # Reputacion del barbero (SCRUM-99): califica el cliente, la ve el barbero (la
+    # suya) y el administrador (la de todos). Ninguno entra a lo del otro.
+    (
+        "post",
+        "/api/v1/appointments/{cita_pagada}/rating",
+        {"stars": 5},
+        por_rol(401, 201, 403, 403),
+    ),
+    ("get", "/api/v1/scores/barbers", None, por_rol(401, 403, 403, 200)),
+    ("get", "/api/v1/barbers/me/score", None, por_rol(401, 403, 200, 403)),
     ("post", "/api/v1/deposits/webhook", {}, todos(403)),
     # Registro manual del abono (SCRUM-92): solo el administrador; la referencia
     # no existe, asi que a el le responde 404 y solo se verifica la autorizacion.
@@ -261,6 +271,9 @@ RUTAS_REVISADAS = {
     "finanzas:recibo",
     "puntajes:mi-puntaje",
     "puntajes:puntajes-clientes",
+    "calificaciones:calificar-cita",
+    "calificaciones:puntajes-barberos",
+    "calificaciones:mi-reputacion",
 }
 
 
@@ -328,6 +341,7 @@ def contexto(make_user):
         duration_minutes=30,
     )
     inicio_nuevo = timezone.now() + timedelta(days=3)
+    pago_cliente = _pago_de(cliente, admin, ajeno, servicio, 13)
 
     return SimpleNamespace(
         usuarios={ANONIMO: None, CLIENTE: cliente, BARBERO: barbero_user, ADMIN: admin},
@@ -341,7 +355,8 @@ def contexto(make_user):
             "cita_cliente": _cita(cliente, ajeno, servicio, 10).pk,
             "cita_barbero": _cita(barbero_user, ajeno, servicio, 11).pk,
             "cita_admin": _cita(admin, ajeno, servicio, 12).pk,
-            "pago_cliente": _pago_de(cliente, admin, ajeno, servicio, 13).pk,
+            "pago_cliente": pago_cliente.pk,
+            "cita_pagada": pago_cliente.appointment_id,  # cita PAID del cliente
             "fecha": (timezone.now() + timedelta(days=7)).date().isoformat(),
             "nuevo_inicio": inicio_nuevo.isoformat(),
         },

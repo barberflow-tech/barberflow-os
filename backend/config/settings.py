@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.finanzas",
     "apps.puntajes",
     "apps.pagos",
+    "apps.calificaciones",
     "apps.notificaciones",
 ]
 

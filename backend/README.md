@@ -101,3 +101,32 @@ alto responde 503 y no crea la cita.
 El envío de la referencia al cliente, los endpoints de consulta y pago del modo de
 pruebas (`GET /deposits/{referencia}` y `POST /deposits/{referencia}/pay`) y el
 descuento del abono en el POS quedan pendientes de sus contratos (SCRUM-95).
+
+## Calificación y reputación del barbero (HU-19, SCRUM-99)
+
+La reputación del barbero es independiente del `RiskScore` del cliente: vive en
+`apps/calificaciones` y solo comparte con SmartGuard la fórmula de
+`apps.puntajes.scoring.calcular_reputacion` (SCRUM-87). No se guarda ningún puntaje:
+se calcula al consultar, así que una calificación nueva ya cuenta en la lectura siguiente.
+
+| Endpoint | Quién | Qué hace |
+| --- | --- | --- |
+| `POST /api/v1/appointments/{id}/rating` | Cliente | Califica su cita con `{"stars": 1 a 5, "comment": "opcional, hasta 300 caracteres"}` |
+| `GET /api/v1/barbers/me/score` | Barbero | Su propia reputación |
+| `GET /api/v1/scores/barbers` | Administrador | La reputación de cada barbero activo de su barbería |
+
+- **Quién y cuándo califica:** solo el cliente de la cita, y solo si está `COMPLETED` o
+  `PAID`, una sola vez (sin plazo máximo). La calificación no se edita ni se borra.
+  Una cita ajena, inexistente o de visitante responde 404; una cita sin finalizar,
+  409; recalificar, 409 con `code: ALREADY_RATED`. El cliente y el barbero salen de la
+  cita, nunca del cuerpo de la petición.
+- **Respuesta de lectura:** `barber_id`, `name`, `score`, `level`, `average`,
+  `ratings_count` y `recent_ratings` (hasta 10, de la más nueva a la más antigua).
+  `score` va de 0 a 100 y `level` es `En revisión` (0–49), `Bueno` (50–74) o
+  `Excelente` (75–100). `average` es el promedio simple a dos decimales.
+- **Pocas notas:** con menos de 5 calificaciones, `level` es
+  `Sin suficientes calificaciones` y `score`, `average` y `recent_ratings` no se
+  muestran (`null`, `null` y lista vacía); `ratings_count` sí. Así el barbero no puede
+  deducir quién lo calificó con pocas notas.
+- **Anonimato:** cada calificación reciente muestra solo `stars`, `comment` y `date`
+  (el día). Ninguna lectura incluye al cliente, la cita, el servicio ni la hora.

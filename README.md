@@ -312,6 +312,9 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
 | `GET /api/v1/scores/me` | 401 | Puntaje e historial propios | 403 | 403 |
 | `GET /api/v1/scores/clients` | 401 | 403 | 403 | Clientes de la barbería de su membresía activa |
+| `POST /api/v1/appointments/{id}/rating` | 401 | Califica su propia cita completada o pagada, una sola vez (cita ajena: 404) | 403 | 403 |
+| `GET /api/v1/barbers/me/score` | 401 | 403 | Su propia reputación, con barbero activo vinculado | 403 |
+| `GET /api/v1/scores/barbers` | 401 | 403 | 403 | Reputación de los barberos activos de su barbería |
 | `POST /api/v1/deposits/webhook` | Token de la pasarela | Token de la pasarela | Token de la pasarela | Token de la pasarela |
 | `POST /api/v1/deposits/{referencia}/register` | 401 | 403 | 403 | Registra el abono de un pago manual en su barbería |
 | Finanzas (`/admin/finanzas` en el criterio de la HU), POS y asignación de roles, al incorporar sus APIs | 401 | 403 | 403 | Permitido |

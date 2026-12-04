@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 from apps.barberias.models import Barberia, Membresia
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero
+from apps.calificaciones.models import Calificacion
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
 from apps.citas.models import Cita
@@ -155,6 +156,61 @@ def escenario_abono(escenario_cobro, make_user, settings):
     e.nuevo_cliente = nuevo_cliente
     e.otro_barbero = otro_barbero
     e.reservar = reservar
+    return e
+
+
+@pytest.fixture
+def escenario_calificacion(escenario_cobro, make_user):
+    """`escenario_cobro` listo para calificar barberos (HU-19 / SCRUM-99).
+
+    Agrega la cuenta del barbero (`barbero_user`, vinculada a `barbero` y con
+    membresia) y estos ayudantes: `cita(estado, cliente, visitante)`,
+    `calificar(cita, estrellas, comentario)` (directo en la base, sin pasar por el
+    servicio), `con_notas(notas, barbero, barberia)`, `nuevo_cliente(nombre)` y
+    `otro_barbero(nombre, activo)`.
+    """
+    e = escenario_cobro
+    barbero_user = make_user("barbero")
+    Membresia.objects.create(user=barbero_user, barberia=e.barberia)
+    e.barbero.user = barbero_user
+    e.barbero.save(update_fields=["user"])
+
+    def cita(estado=Cita.Estado.COMPLETED, *, cliente=None, visitante=False):
+        return e.crear_cita(
+            estado=estado, cliente=cliente or e.cliente, visitante=visitante
+        )
+
+    def calificar(cita, estrellas=5, comentario=""):
+        return Calificacion.objects.create(
+            appointment=cita,
+            client=cita.client,
+            barber=cita.barber,
+            stars=estrellas,
+            comment=comentario,
+        )
+
+    def con_notas(notas, *, barbero=None, barberia=None):
+        """Una cita finalizada y su calificacion por cada nota; comentario `nota-<n>`."""
+        for n, estrellas in enumerate(notas):
+            finalizada = e.crear_cita(
+                barberia=barberia or e.barberia, barbero=barbero or e.barbero
+            )
+            calificar(finalizada, estrellas, f"nota-{n}")
+
+    def nuevo_cliente(nombre: str):
+        return make_user("cliente", email=f"{nombre}@barberflow.test")
+
+    def otro_barbero(nombre="Pedro", activo=True):
+        return Barbero.objects.create(
+            barberia=e.barberia, name=nombre, is_active=activo
+        )
+
+    e.barbero_user = barbero_user
+    e.cita = cita
+    e.calificar = calificar
+    e.con_notas = con_notas
+    e.nuevo_cliente = nuevo_cliente
+    e.otro_barbero = otro_barbero
     return e
 
 

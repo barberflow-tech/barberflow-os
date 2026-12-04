@@ -1,0 +1,173 @@
+"""Serializers de finanzas (HU-11): solo forma de datos, sin reglas de negocio.
+
+Las reglas (estado de la cita, propiedad, numeracion) viven en `services`.
+"""
+
+from rest_framework import serializers
+
+from apps.citas.models import Cita
+
+from . import services
+from .models import EstadoPago, Pago
+
+# Un ID mayor no cabe en un BigAutoField: se rechaza aqui y no en la consulta.
+ID_MAXIMO = 999_999_999_999_999_999
+
+
+class CrearPagoSerializer(serializers.Serializer):
+    """Payload de POST /api/v1/payments."""
+
+    appointment = serializers.IntegerField(min_value=1, max_value=ID_MAXIMO)
+    method = serializers.ChoiceField(choices=Pago.Metodo.choices)
+    reference = serializers.CharField(
+        required=False, allow_blank=True, trim_whitespace=True, max_length=60
+    )
+
+    def validate(self, attrs):
+        if attrs["method"] != Pago.Metodo.CARD and attrs.get("reference"):
+            raise serializers.ValidationError(
+                {"reference": "La referencia solo aplica a pagos con tarjeta."}
+            )
+        return attrs
+
+
+class PagosDelDiaQuerySerializer(serializers.Serializer):
+    """Parametros de GET /api/v1/payments: `date` es opcional (hoy por defecto)."""
+
+    date = serializers.DateField(required=False)
+
+
+class PagoResumenSerializer(serializers.ModelSerializer):
+    """Pago tal como lo ve quien lo consulta en una lista (p. ej. «Mis recibos»)."""
+
+    receipt_code = serializers.SerializerMethodField()
+    method_label = serializers.CharField(source="get_method_display", read_only=True)
+    payment_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Pago
+        fields = [
+            "id",
+            "appointment",
+            "receipt_code",
+            "paid_at",
+            "amount",
+            "method",
+            "method_label",
+            "client_name",
+            "service_name",
+            "payment_status",
+        ]
+        read_only_fields = fields
+
+    def get_receipt_code(self, pago) -> str:
+        return services.formatear_codigo_recibo(pago.receipt_number)
+
+    def get_payment_status(self, pago) -> str:
+        # Tener Pago es estar pagada: no hace falta releer la cita.
+        return EstadoPago.PAID
+
+
+class PagoAdminResumenSerializer(PagoResumenSerializer):
+    """Lo mismo para el administrador, con la referencia y quien cobro."""
+
+    class Meta(PagoResumenSerializer.Meta):
+        fields = [*PagoResumenSerializer.Meta.fields, "card_reference", "collected_by"]
+        read_only_fields = fields
+
+
+class ReciboSerializer(PagoResumenSerializer):
+    """Datos del recibo: lo que se imprime, sin la referencia ni quien cobro."""
+
+    class Meta(PagoResumenSerializer.Meta):
+        fields = [
+            "id",
+            "appointment",
+            "receipt_number",
+            "receipt_code",
+            "paid_at",
+            "barberia_name",
+            "client_name",
+            "service_name",
+            "barber_name",
+            "amount",
+            "method",
+            "method_label",
+            "payment_status",
+        ]
+        read_only_fields = fields
+
+
+class CitaPorCobrarSerializer(serializers.ModelSerializer):
+    """Cita completada que espera su cobro en la caja."""
+
+    client_name = serializers.SerializerMethodField()
+    service_name = serializers.CharField(source="service.name", read_only=True)
+    barber_name = serializers.CharField(source="barber.name", read_only=True)
+    payment_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Cita
+        fields = [
+            "id",
+            "client_name",
+            "contact_phone",
+            "service_name",
+            "barber_name",
+            "start_at",
+            "end_at",
+            "price",
+            "payment_status",
+        ]
+        read_only_fields = fields
+
+    def get_client_name(self, cita) -> str:
+        return services.nombre_del_cliente(cita)
+
+    def get_payment_status(self, cita) -> str:
+        return services.estado_de_pago(cita)
+
+
+class RangoNominaSerializer(serializers.Serializer):
+    def get_fields(self):
+        return {
+            "from": serializers.DateField(source="desde", required=False),
+            "to": serializers.DateField(source="hasta", required=False),
+        }
+
+    def validate(self, attrs):
+        desde = attrs.get("desde")
+        hasta = attrs.get("hasta")
+        if desde is not None and hasta is not None and desde > hasta:
+            raise serializers.ValidationError(
+                {"to": "La fecha final debe ser igual o posterior a la inicial."}
+            )
+        return attrs
+
+
+class NominaBarberoSerializer(serializers.Serializer):
+    barber_id = serializers.IntegerField(source="pk")
+    name = serializers.CharField()
+    commission_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    pending_balance = serializers.DecimalField(max_digits=None, decimal_places=0)
+    period_total = serializers.DecimalField(max_digits=None, decimal_places=0)
+    services_count = serializers.IntegerField()
+
+
+class DetalleComisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    date = serializers.DateTimeField(source="payment.paid_at")
+    service_name = serializers.CharField(source="payment.service_name")
+    client_name = serializers.CharField(source="payment.client_name")
+    base_amount = serializers.DecimalField(max_digits=10, decimal_places=2)
+    percent = serializers.DecimalField(
+        source="percentage_applied", max_digits=5, decimal_places=2
+    )
+    amount = serializers.DecimalField(
+        source="commission_amount", max_digits=10, decimal_places=0
+    )
+
+
+class SaldoBarberoSerializer(serializers.Serializer):
+    pending_balance = serializers.DecimalField(max_digits=None, decimal_places=0)
+    commissions = DetalleComisionSerializer(many=True)

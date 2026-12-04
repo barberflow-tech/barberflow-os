@@ -3,6 +3,8 @@ from rest_framework import serializers
 
 from apps.barberos.models import Barbero
 from apps.catalogo.models import Servicio
+from apps.pagos.serializers import AbonoSerializer
+from apps.usuarios.models import nombre_de
 
 from .models import BloqueoAgenda, Cita
 from .services import (
@@ -75,6 +77,29 @@ class CitaSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CitaReservadaSerializer(CitaSerializer):
+    """Respuesta de POST /api/v1/appointments: la cita y, si hace falta, su abono.
+
+    `deposit_required` avisa que la cita espera un abono (HU-20) y `deposit` trae
+    la referencia, el monto y el vencimiento de la retencion; sin abono es None.
+    """
+
+    deposit_required = serializers.SerializerMethodField()
+    deposit = serializers.SerializerMethodField()
+
+    class Meta(CitaSerializer.Meta):
+        fields = [*CitaSerializer.Meta.fields, "deposit_required", "deposit"]
+        read_only_fields = fields
+
+    def get_deposit_required(self, cita: Cita) -> bool:
+        return cita.status == Cita.Estado.AWAITING_DEPOSIT
+
+    def get_deposit(self, cita: Cita) -> dict | None:
+        if cita.status != Cita.Estado.AWAITING_DEPOSIT:
+            return None
+        return AbonoSerializer(cita.abono).data
+
+
 class ServicioDeCitaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Servicio
@@ -110,6 +135,9 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
     # Solo si la afecta un bloqueo: el motivo del bloqueo es interno y no se expone.
     affected_by_block = serializers.SerializerMethodField()
 
+    # Abono por pagar de una cita retenida (HU-20); None en las demas.
+    deposit = serializers.SerializerMethodField()
+
     class Meta:
         model = Cita
         fields = [
@@ -123,6 +151,7 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
             "reschedule_deadline",
             "min_notice_hours",
             "affected_by_block",
+            "deposit",
         ]
         read_only_fields = fields
 
@@ -131,6 +160,11 @@ class CitaPerfilSerializer(serializers.ModelSerializer):
 
     def get_min_notice_hours(self, cita) -> int:
         return ANTICIPACION_MINIMA_HORAS
+
+    def get_deposit(self, cita) -> dict | None:
+        if cita.status != Cita.Estado.AWAITING_DEPOSIT:
+            return None
+        return AbonoSerializer(cita.abono).data
 
     def get_affected_by_block(self, cita) -> bool:
         return cita.affected_by_block_id is not None
@@ -244,3 +278,34 @@ class BloqueoAgendaSerializer(serializers.ModelSerializer):
                 {"end_at": "El fin debe ser posterior al inicio."}
             )
         return attrs
+
+
+class CitaAgendaBarberoSerializer(serializers.ModelSerializer):
+    client = serializers.SerializerMethodField()
+    phone = serializers.CharField(source="contact_phone", read_only=True)
+    service = serializers.CharField(source="service.name", read_only=True)
+    can_complete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Cita
+        fields = (
+            "id",
+            "start_at",
+            "client",
+            "phone",
+            "service",
+            "price",
+            "status",
+            "can_complete",
+        )
+
+    def get_client(self, cita: Cita) -> str:
+        if cita.contact_name:
+            return cita.contact_name
+        if cita.client is None:
+            return "Visitante"
+        return nombre_de(cita.client) or cita.client.get_username()
+
+    def get_can_complete(self, cita: Cita) -> bool:
+        ahora = self.context["ahora"]
+        return cita.status == Cita.Estado.CONFIRMED and cita.start_at <= ahora

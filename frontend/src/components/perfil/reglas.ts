@@ -26,5 +26,7 @@ export function puedeReprogramar(cita: CitaConfirmada, ahora: number): boolean {
  * pasada la hora límite, cancelar deja de ser «a tiempo».
  */
 export function cancelacionSeraTardia(cita: CitaConfirmada, ahora: number): boolean {
+  // Una retención sin abono pagado nunca cuenta como tardía (HU-20).
+  if (cita.estado === 'AWAITING_DEPOSIT') return false
   return !puedeReprogramar(cita, ahora) && !!cita.reprogramarAntes
 }

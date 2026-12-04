@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PortafolioPage } from './PortafolioPage'
 
@@ -23,6 +24,14 @@ function simular(portafolio: () => Promise<Response>) {
   )
 }
 
+// Las pestañas del panel usan enlaces del router.
+const renderPagina = () =>
+  render(
+    <MemoryRouter>
+      <PortafolioPage />
+    </MemoryRouter>,
+  )
+
 describe('PortafolioPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -31,7 +40,7 @@ describe('PortafolioPage', () => {
       'fetch',
       simular(() => respuesta([{ ...foto, servicio: null, nota: '' }])),
     )
-    render(<PortafolioPage />)
+    renderPagina()
 
     expect(await screen.findByRole('heading', { name: 'fade' })).toBeInTheDocument()
     expect(screen.getByText('1 fotografía')).toBeInTheDocument()
@@ -42,7 +51,7 @@ describe('PortafolioPage', () => {
       'fetch',
       simular(() => respuesta([])),
     )
-    const { container } = render(<PortafolioPage />)
+    const { container } = renderPagina()
     await screen.findByText('Aún no tienes fotografías')
 
     expect(screen.getByTestId('poste-portafolio')).toBeInTheDocument()
@@ -57,7 +66,7 @@ describe('PortafolioPage', () => {
       'fetch',
       simular(() => respuesta([])),
     )
-    render(<PortafolioPage />)
+    renderPagina()
 
     expect(await screen.findByText('Aún no tienes fotografías')).toBeInTheDocument()
   })
@@ -69,7 +78,7 @@ describe('PortafolioPage', () => {
       .mockImplementationOnce(() => respuesta([{ ...foto, servicio: null, nota: '' }]))
     const fetchMock = simular(portafolio)
     vi.stubGlobal('fetch', fetchMock)
-    render(<PortafolioPage />)
+    renderPagina()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Tu cuenta no está vinculada a un barbero.',

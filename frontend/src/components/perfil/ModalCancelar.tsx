@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { botonSecundario } from '@/components/booking/wizard/estilos'
-import { fechaLocal } from '@/components/booking/wizard/formato'
+import { conMayusculaInicial, fechaLocal } from '@/components/booking/wizard/formato'
 import { Modal } from './Modal'
 import { textoHoras } from './reglas'
 
@@ -51,8 +51,8 @@ export function ModalCancelar({
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-slate-500 dark:text-white/55">Cuándo</dt>
-          <dd className="text-right font-semibold capitalize text-[#0B1B3A] dark:text-[#f4f1e9]">
-            {fecha} · {cita.inicio.slice(11, 16)}
+          <dd className="text-right font-semibold text-[#0B1B3A] dark:text-[#f4f1e9]">
+            {conMayusculaInicial(fecha)} · {cita.inicio.slice(11, 16)}
           </dd>
         </div>
       </dl>

@@ -386,3 +386,10 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+/* Al imprimir (p. ej. el recibo) la hoja es blanca, también en modo oscuro. */
+@media print {
+  body {
+    background: #fff;
+  }
+}

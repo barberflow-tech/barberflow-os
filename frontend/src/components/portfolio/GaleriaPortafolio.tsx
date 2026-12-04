@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PestanasBarbero } from '@/components/barbero/PestanasBarbero'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { Dropzone } from './Dropzone'
@@ -71,11 +72,11 @@ export function GaleriaPortafolio({
                 BARBERFLOW
               </p>
               <p className="text-[0.65rem] tracking-[0.22em] text-[#101820]/55 dark:text-white/45 uppercase">
-                OS · Cali
+                OS · Popayán
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => void logout()}
@@ -96,6 +97,10 @@ export function GaleriaPortafolio({
         </div>
       </header>
 
+      <div className="mx-auto max-w-7xl px-5 pt-6 sm:px-8 lg:px-12">
+        <PestanasBarbero />
+      </div>
+
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-20">
         <div className="mb-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
@@ -110,7 +115,7 @@ export function GaleriaPortafolio({
           <div className="max-w-xs border-l border-[#101820]/15 dark:border-white/15 pl-5">
             <p className="text-sm leading-6 text-[#101820]/55 dark:text-white/55">
               Una selección de cortes, texturas y acabados creados por nuestro equipo en
-              Cali.
+              Popayán.
             </p>
             <p className="mt-3 text-xs font-medium tracking-[0.14em] text-[#101820]/55 dark:text-white/40 uppercase">
               {fotos.length} {fotos.length === 1 ? 'fotografía' : 'fotografías'}

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
-import { crearCita } from '@/lib/reservaApi'
+import type { Abono } from '@/lib/abonoApi'
+import { crearCita, type CitaConfirmada } from '@/lib/reservaApi'
 import { useReservaWizardStore, type PasoReserva } from '@/stores/useReservaWizardStore'
 import { cn } from '@/lib/utils'
 import type { ClienteData } from '@/lib/reservaSchema'
+import { PasoAbono } from './PasoAbono'
 import { PasoBarbero } from './PasoBarbero'
 import { PasoConfirmar } from './PasoConfirmar'
 import { PasoFechaHora } from './PasoFechaHora'
@@ -12,14 +14,17 @@ import { botonPrimario, botonSecundario } from './estilos'
 import { construirInicio } from './formato'
 import { ReservaExitosa } from './ReservaExitosa'
 
-const PASOS: { n: PasoReserva; titulo: string }[] = [
+const PASOS: { n: number; titulo: string }[] = [
   { n: 1, titulo: 'Servicio' },
   { n: 2, titulo: 'Barbero' },
   { n: 3, titulo: 'Fecha y hora' },
   { n: 4, titulo: 'Confirmar' },
 ]
 
-const ENCABEZADOS: Record<PasoReserva, { titulo: string; subtitulo: string }> = {
+// El paso 5 solo existe cuando el backend exige un abono (HU-20).
+const PASO_ABONO = { n: 5, titulo: 'Abono' }
+
+const ENCABEZADOS: Record<PasoReserva | 5, { titulo: string; subtitulo: string }> = {
   1: {
     titulo: '¿Qué servicio deseas reservar?',
     subtitulo: 'Selecciona una opción para continuar',
@@ -36,6 +41,10 @@ const ENCABEZADOS: Record<PasoReserva, { titulo: string; subtitulo: string }> = 
     titulo: 'Confirma tu reserva',
     subtitulo: 'Revisa los datos antes de finalizar',
   },
+  5: {
+    titulo: 'Paga tu abono',
+    subtitulo: 'Asegura tu espacio: tu franja queda retenida mientras pagas',
+  },
 }
 
 export function ReservaWizard() {
@@ -48,9 +57,14 @@ export function ReservaWizard() {
   const siguiente = useReservaWizardStore((s) => s.siguiente)
   const atras = useReservaWizardStore((s) => s.atras)
   const registrarCita = useReservaWizardStore((s) => s.registrarCita)
+  const elegirOtroHorario = useReservaWizardStore((s) => s.elegirOtroHorario)
   const reiniciar = useReservaWizardStore((s) => s.reiniciar)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Cita retenida a la espera del abono; mientras exista, el asistente muestra el paso 5.
+  const [porPagar, setPorPagar] = useState<(CitaConfirmada & { abono: Abono }) | null>(
+    null,
+  )
 
   if (cita) return <ReservaExitosa cita={cita} onOtra={reiniciar} />
 
@@ -72,7 +86,11 @@ export function ReservaWizard() {
         contactoNombre: cliente.nombre,
         contactoCelular: cliente.celular,
       })
-      registrarCita(nueva)
+      if (nueva.abono && nueva.abono.estado === 'PENDING') {
+        setPorPagar({ ...nueva, abono: nueva.abono })
+      } else {
+        registrarCita(nueva)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar la reserva.')
     } finally {
@@ -80,7 +98,9 @@ export function ReservaWizard() {
     }
   }
 
-  const enc = ENCABEZADOS[paso]
+  const pasos = porPagar ? [...PASOS, PASO_ABONO] : PASOS
+  const pasoActual = porPagar ? PASO_ABONO.n : paso
+  const enc = ENCABEZADOS[pasoActual as PasoReserva | 5]
   const subtitulo =
     paso === 2 && servicio
       ? `Todos son especialistas en ${servicio.nombre.toLowerCase()}`
@@ -97,7 +117,7 @@ export function ReservaWizard() {
       >
         <div
           className="h-full bg-gradient-to-r from-[#B3263B] via-[#C93A4F] to-[#174A7E] transition-all duration-300"
-          style={{ width: `${(paso / PASOS.length) * 100}%` }}
+          style={{ width: `${(pasoActual / pasos.length) * 100}%` }}
         />
       </div>
 
@@ -105,9 +125,9 @@ export function ReservaWizard() {
         className="flex items-start justify-between border-b border-dashed border-[#101820]/15 px-4 py-5 sm:px-6 dark:border-[#F7F1E8]/15"
         aria-label="Progreso de la reserva"
       >
-        {PASOS.map((p, i) => {
-          const hecho = p.n < paso
-          const actual = p.n === paso
+        {pasos.map((p, i) => {
+          const hecho = p.n < pasoActual
+          const actual = p.n === pasoActual
           return (
             <li
               key={p.n}
@@ -167,8 +187,21 @@ export function ReservaWizard() {
         {paso === 1 && <PasoServicio />}
         {paso === 2 && <PasoBarbero />}
         {paso === 3 && <PasoFechaHora />}
-        {paso === 4 && (
+        {paso === 4 && !porPagar && (
           <PasoConfirmar error={error} enviando={enviando} onConfirmar={confirmar} />
+        )}
+        {porPagar && (
+          <PasoAbono
+            cita={porPagar}
+            onAprobado={(confirmada) => {
+              setPorPagar(null)
+              registrarCita(confirmada)
+            }}
+            onOtroHorario={() => {
+              setPorPagar(null)
+              elegirOtroHorario()
+            }}
+          />
         )}
       </div>
 
@@ -177,14 +210,14 @@ export function ReservaWizard() {
           type="button"
           className={botonSecundario}
           onClick={atras}
-          disabled={paso === 1 || enviando}
+          disabled={paso === 1 || enviando || !!porPagar}
         >
           Atrás
         </button>
         <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] text-slate-400 dark:text-white/40 min-[380px]:block sm:text-xs">
-          Paso {paso} de 4
+          Paso {pasoActual} de {pasos.length}
         </span>
-        {paso < 4 ? (
+        {paso < 4 && !porPagar ? (
           <button
             type="button"
             className={botonPrimario}

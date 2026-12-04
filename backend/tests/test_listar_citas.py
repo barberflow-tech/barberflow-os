@@ -127,7 +127,12 @@ def test_no_listar_citas_de_otro_cliente(cliente, otro_cliente, barbero, servici
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "estado",
-    [Cita.Estado.CANCELLED, Cita.Estado.COMPLETED, Cita.Estado.NO_SHOW],
+    [
+        Cita.Estado.CANCELLED,
+        Cita.Estado.COMPLETED,
+        Cita.Estado.NO_SHOW,
+        Cita.Estado.PAID,
+    ],
 )
 def test_no_listar_citas_que_ya_no_estan_activas(cliente, barbero, servicio, estado):
     cita_de(cliente, barbero, servicio, en=timedelta(days=2), estado=estado)

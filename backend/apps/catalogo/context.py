@@ -6,7 +6,7 @@ con el usuario autenticado y su membresía de barbería.
 
 from apps.barberias.models import Barberia
 
-MOCK_BARBERIA_NAME = "BarberFlow Demo (contexto temporal)"
+MOCK_BARBERIA_NAME = "Thiago Barber"
 
 
 def obtener_barberia_catalogo() -> Barberia:

@@ -17,18 +17,22 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.barberias.models import barberia_de
+from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
+from apps.pagos.models import EstadoAbono
 from apps.usuarios.models import Rol, rol_de
-from apps.usuarios.permissions import HasRole
+from apps.usuarios.permissions import HasRole, SoloBarbero
 
 from . import services
 from .models import BloqueoAgenda, Cita
 from .serializers import (
     BloqueoAgendaSerializer,
+    CitaAgendaBarberoSerializer,
     CitaCanceladaSerializer,
     CitaHistorialSerializer,
     CitaPerfilSerializer,
+    CitaReservadaSerializer,
     CitaSerializer,
     CrearCitaSerializer,
     DisponibilidadQuerySerializer,
@@ -67,6 +71,37 @@ class ReservaEnConflicto(APIException):
     default_code = "franja_no_disponible"
 
 
+class RetencionActiva(APIException):
+    """El cliente ya retiene una franja de esta barberia esperando su abono (409).
+
+    La respuesta lleva el abono pendiente para que la interfaz lo retome.
+    """
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "retencion_activa"
+
+    def __init__(self, error: services.RetencionActivaError):
+        super().__init__(
+            detail={
+                "detail": str(error),
+                "code": "ACTIVE_DEPOSIT_HOLD",
+                "deposit": {
+                    "reference": error.referencia,
+                    "amount": str(error.monto),
+                    "expires_at": error.vence_en.isoformat(),
+                },
+            }
+        )
+
+
+class AbonoNoDisponible(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = (
+        "No pudimos iniciar el cobro del abono. Intenta de nuevo en unos minutos."
+    )
+    default_code = "abono_no_disponible"
+
+
 class ErrorAlGuardarCita(APIException):
     status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
     default_detail = "No se pudo registrar la cita. Intenta de nuevo."
@@ -102,12 +137,16 @@ class CrearCitaView(APIView):
 
     GET exige sesion y devuelve las citas activas (PENDING o CONFIRMED) del
     usuario que aun no terminaron, de la mas proxima a la mas lejana: es lo que
-    el perfil muestra para cancelar o reprogramar (HU-03).
+    el perfil muestra para cancelar o reprogramar (HU-03). Incluye las retenidas
+    cuyo abono aun se puede pagar (AWAITING_DEPOSIT, con `deposit`, HU-20).
 
-    POST crea una cita PENDING. Es publica: con sesion la cita queda a nombre del usuario (acotada a su
+    POST crea una cita: CONFIRMED, o AWAITING_DEPOSIT con el abono a pagar si el
+    riesgo del cliente supera el umbral (HU-20; la respuesta trae `deposit_required`
+    y `deposit`). Es publica: con sesion la cita queda a nombre del usuario (acotada a su
     barberia, 403 si no tiene) y guarda el contacto si se envia; sin sesion exige nombre y celular de contacto
-    y se limita por IP. Los errores usan el formato estandar de DRF
-    ({"detail": ...} o errores por campo).
+    y se limita por IP. 409 si la franja esta ocupada o si el cliente ya retiene otra
+    en esa barberia (`ACTIVE_DEPOSIT_HOLD`); 503 si no se puede cobrar el abono. Los
+    errores usan el formato estandar de DRF ({"detail": ...} o errores por campo).
     """
 
     permission_classes = [AllowAny]
@@ -119,13 +158,20 @@ class CrearCitaView(APIView):
         return super().get_permissions()
 
     def get(self, request):
+        ahora = timezone.now()
+        # Una retencion solo se lista mientras su abono aun se puede pagar (HU-20).
+        por_pagar = Q(
+            status=Cita.Estado.AWAITING_DEPOSIT,
+            start_at__gt=ahora,
+            abono__status=EstadoAbono.PENDING,
+            abono__expires_at__gt=ahora,
+        )
         citas = (
-            Cita.objects.filter(
-                client=request.user,
-                status__in=[Cita.Estado.PENDING, Cita.Estado.CONFIRMED],
-                end_at__gt=timezone.now(),
+            Cita.objects.filter(client=request.user, end_at__gt=ahora)
+            .filter(
+                Q(status__in=[Cita.Estado.PENDING, Cita.Estado.CONFIRMED]) | por_pagar
             )
-            .select_related("service", "barber")
+            .select_related("service", "barber", "abono")
             .prefetch_related("barber__horarios")
             .order_by("start_at", "pk")
         )
@@ -157,6 +203,12 @@ class CrearCitaView(APIView):
             )
         except services.FranjaNoDisponibleError as exc:
             raise ReservaEnConflicto(str(exc)) from exc
+        except services.RetencionActivaError as exc:
+            raise RetencionActiva(exc) from exc
+        except services.AbonoNoDisponibleError as exc:
+            # Falla cerrada: con riesgo alto no se reserva sin poder cobrar el abono.
+            logger.error("No se pudo iniciar el cobro del abono: %s", exc)
+            raise AbonoNoDisponible() from exc
         except (services.HorarioInvalidoError, services.RecursoInactivoError) as exc:
             # Estado que cambio entre la validacion y el bloqueo.
             raise ValidationError({"detail": str(exc)}) from exc
@@ -165,7 +217,9 @@ class CrearCitaView(APIView):
             logger.exception("Fallo al guardar la cita")
             raise ErrorAlGuardarCita() from exc
 
-        return Response(CitaSerializer(cita).data, status=status.HTTP_201_CREATED)
+        return Response(
+            CitaReservadaSerializer(cita).data, status=status.HTTP_201_CREATED
+        )
 
 
 class HistorialCitasView(APIView):
@@ -383,3 +437,39 @@ class BloqueoAgendaDetalleView(GestionBloqueosView):
         bloqueo = get_object_or_404(BloqueoAgenda, pk=pk, barber__barberia=barberia)
         bloqueo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CitasAsignadasView(APIView):
+    permission_classes = [SoloBarbero]
+
+    def barbero_asignado(self, usuario) -> Barbero:
+        barbero = barbero_de(usuario)
+        barberia = barberia_de(usuario)
+        if barbero is None or barberia is None or barbero.barberia_id != barberia.pk:
+            raise PermissionDenied("Tu cuenta no está vinculada a un barbero activo.")
+        return barbero
+
+
+class AgendaBarberoView(CitasAsignadasView):
+    def get(self, request):
+        barbero = self.barbero_asignado(request.user)
+        ahora = timezone.now()
+        citas = services.listar_agenda_barbero(
+            barbero,
+            ahora,
+            incluir_sin_cerrar=request.query_params.get("include_overdue") == "1",
+        )
+        datos = CitaAgendaBarberoSerializer(citas, many=True, context={"ahora": ahora})
+        return Response(datos.data)
+
+
+class CompletarCitaBarberoView(CitasAsignadasView):
+    def post(self, request, cita_id: int):
+        barbero = self.barbero_asignado(request.user)
+        try:
+            cita = services.completar_cita_barbero(cita_id=cita_id, barbero=barbero)
+        except services.CitaNoEncontradaError as exc:
+            raise NotFound(str(exc)) from exc
+        except services.EstadoCitaInvalidoError as exc:
+            raise CitaNoModificable(str(exc)) from exc
+        return Response({"id": cita.pk, "status": cita.status})

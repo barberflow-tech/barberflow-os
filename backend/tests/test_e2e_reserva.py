@@ -130,7 +130,7 @@ def test_e2e01_flujo_reserva_completo(barbero, servicio, servicio_inactivo, fech
         format="json",
     )
     assert reserva.status_code == 201
-    assert reserva.json()["status"] == "PENDING"
+    assert reserva.json()["status"] == "CONFIRMED"
 
     # 6. En la BD existe una sola cita con ese cliente, barbero, hora y precio
     cita = Cita.objects.get()

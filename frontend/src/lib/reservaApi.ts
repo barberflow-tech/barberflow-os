@@ -2,6 +2,7 @@ import { MENSAJE_SIN_CONEXION } from './mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { listarBarberosApi } from './barberosApi'
 import { listarServiciosApi } from './catalogoApi'
+import { aAbono, type Abono, type AbonoRespuesta } from './abonoApi'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
 
@@ -43,6 +44,8 @@ export interface CitaConfirmada {
   horasAntelacion?: number
   /** El barbero no podrá atenderla (bloqueo de agenda): el cliente debe reprogramar o cancelar. */
   afectadaPorBloqueo?: boolean
+  /** Abono de garantía que el cliente debe pagar para asegurar la franja (HU-20). */
+  abono?: Abono
 }
 
 /** Cita que ya no está activa: la canceló el cliente o su hora pasó sin atenderse. */
@@ -196,6 +199,22 @@ interface CitaApi {
   price: string
   barber?: number
   service?: number
+  deposit_required?: boolean
+  deposit?: AbonoRespuesta
+}
+
+/** El 409 de reservar: la franja se ocupó o el cliente ya retiene otra (HU-20). */
+async function mensajeDeConflicto(response: Response): Promise<string> {
+  const cuerpo = (await response.json().catch(() => null)) as {
+    code?: string
+    deposit?: { amount: string | number; expires_at: string }
+  } | null
+  if (cuerpo?.code !== 'ACTIVE_DEPOSIT_HOLD' || !cuerpo.deposit) {
+    return 'Ese horario acaba de ocupar otra persona. Elige otro.'
+  }
+  const monto = Number(cuerpo.deposit.amount).toLocaleString('es-CO')
+  const hora = horaLocal.format(new Date(cuerpo.deposit.expires_at))
+  return `Ya tienes un abono pendiente de $${monto}. Págalo en «Mis citas» antes de las ${hora}, o cancela esa cita para reservar otra.`
 }
 
 export async function crearCita(datos: NuevaCita): Promise<CitaConfirmada> {
@@ -242,7 +261,7 @@ export async function crearCita(datos: NuevaCita): Promise<CitaConfirmada> {
   }
 
   if (response.status === 409) {
-    throw new ReservaError('Ese horario acaba de ocupar otra persona. Elige otro.')
+    throw new ReservaError(await mensajeDeConflicto(response))
   }
 
   if (!response.ok) {
@@ -258,6 +277,7 @@ export async function crearCita(datos: NuevaCita): Promise<CitaConfirmada> {
     barbero,
     inicio: aIsoColombia(cita.start_at),
     total: Number(cita.price),
+    ...(cita.deposit_required && cita.deposit && { abono: aAbono(cita.deposit) }),
   }
 }
 
@@ -290,6 +310,8 @@ export interface CitaPerfilApi {
   min_notice_hours?: number
   /** Un bloqueo de agenda del barbero cae sobre esta cita. */
   affected_by_block?: boolean
+  /** Abono por pagar de una cita retenida (HU-20). */
+  deposit?: AbonoRespuesta | null
 }
 
 /** Mensaje del backend (`detail`) si viene en la respuesta; si no, el de respaldo. */
@@ -337,6 +359,7 @@ export async function listarMisCitasApi(): Promise<CitaConfirmada[]> {
       diasLaborales: cita.barber.working_days,
     },
     inicio: aIsoColombia(cita.start_at),
+    ...(cita.deposit && { abono: aAbono(cita.deposit) }),
     total: Number(cita.price),
     reprogramarAntes: cita.reschedule_deadline,
     horasAntelacion: cita.min_notice_hours,

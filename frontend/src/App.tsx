@@ -19,6 +19,7 @@ import { PerfilPage } from '@/pages/PerfilPage'
 import PerfilAdminPage from '@/pages/PerfilAdminPage'
 import PortafolioPage from '@/pages/PortafolioPage'
 import PuntajesAdminPage from '@/pages/PuntajesAdminPage'
+import ReputacionPage from '@/pages/ReputacionPage'
 import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
 import SaldoPage from '@/pages/SaldoPage'
@@ -47,6 +48,7 @@ export function App() {
           <Route path="/barbero/agenda" element={<AgendaBarberoPage />} />
           <Route path="/barbero/portafolio" element={<PortafolioPage />} />
           <Route path="/barbero/saldo" element={<SaldoPage />} />
+          <Route path="/barbero/reputacion" element={<ReputacionPage />} />
         </Route>
 
         {/* Rutas exclusivas de Administrador */}

@@ -23,6 +23,9 @@ export function PestanasBarbero() {
       <NavLink to="/barbero/saldo" className={claseEnlace}>
         Mi saldo
       </NavLink>
+      <NavLink to="/barbero/reputacion" className={claseEnlace}>
+        Mi reputación
+      </NavLink>
     </nav>
   )
 }

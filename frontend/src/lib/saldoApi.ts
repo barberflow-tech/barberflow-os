@@ -1,6 +1,5 @@
 // Saldo del barbero (HU-12, SCRUM-84). GET /api/v1/barbers/me/balance: solo el
-// rol barbero. El endpoint es de SCRUM-82 y aún no existe: los nombres de los
-// campos son los que proponen las pruebas de QA (rama test/SCRUM-85).
+// rol barbero. Los nombres de los campos son los del backend (SCRUM-82).
 import { MENSAJE_SIN_CONEXION } from './mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 
@@ -24,8 +23,8 @@ interface SaldoApi {
   pending_balance: string | number
   commissions: Array<{
     date: string
-    service: string
-    base: string | number
+    service_name: string
+    base_amount: string | number
     percent: string | number
     amount: string | number
   }>
@@ -56,8 +55,8 @@ export async function obtenerMiSaldo(): Promise<Saldo> {
     pendiente: Number(datos.pending_balance),
     comisiones: datos.commissions.map((c) => ({
       date: c.date,
-      service: c.service,
-      base: Number(c.base),
+      service: c.service_name,
+      base: Number(c.base_amount),
       percent: Number(c.percent),
       amount: Number(c.amount),
     })),

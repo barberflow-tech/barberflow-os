@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 import os
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -280,3 +281,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Token compartido exclusivamente con el simulador local de abonos.
 PASARELA_WEBHOOK_TOKEN = os.getenv("PASARELA_WEBHOOK_TOKEN", "")
+
+# HU-20 (SmartGuard, parte 2): con un riesgo mayor al umbral la reserva exige un
+# abono de ese porcentaje del precio y la franja se retiene esos minutos. Los
+# rangos validos se comprueban al usarlos (apps.pagos.configuracion).
+SMARTGUARD_UMBRAL_RIESGO = int(os.getenv("SMARTGUARD_UMBRAL_RIESGO", "30"))
+SMARTGUARD_PORCENTAJE_ABONO = Decimal(os.getenv("SMARTGUARD_PORCENTAJE_ABONO", "50"))
+SMARTGUARD_MINUTOS_RETENCION = int(os.getenv("SMARTGUARD_MINUTOS_RETENCION", "15"))

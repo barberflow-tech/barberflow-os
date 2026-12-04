@@ -17,6 +17,8 @@ interface ReservaWizardState {
   siguiente: () => void
   atras: () => void
   registrarCita: (c: CitaConfirmada) => void
+  /** Tras un pago fallido: vuelve a elegir fecha y hora conservando servicio y barbero. */
+  elegirOtroHorario: () => void
   reiniciar: () => void
 }
 
@@ -59,5 +61,6 @@ export const useReservaWizardStore = create<ReservaWizardState>((set, get) => ({
   },
   // Al terminar el flujo se limpia todo y solo queda el resumen de la cita.
   registrarCita: (cita) => set({ ...inicial, cita }),
+  elegirOtroHorario: () => set({ paso: 3, fecha: null, hora: null }),
   reiniciar: () => set({ ...inicial }),
 }))

@@ -50,7 +50,54 @@ curl -X POST http://localhost:5000/api/v1/deposits/webhook \
   posterior al vencimiento deja la cita cancelada aunque aún no haya corrido
   el comando de expiración.
 
-El flujo de reservas debe llamar a `crear_abono` con el monto y vencimiento
-determinados por la regla de HU-20. La integración automática con RiskScore,
-el envío de la referencia al cliente y el descuento del abono en el POS
-quedan pendientes de sus contratos.
+## Pago del abono por el cliente (HU-20, SCRUM-95)
+
+El cliente dueño de la cita, con sesión, usa la pasarela de pruebas desde la app:
+
+- `GET /api/v1/deposits/{reference}` devuelve su abono y estado.
+- `POST /api/v1/deposits/{reference}/pay` con `{"result": "APPROVED"}`, `REJECTED` o
+  `CANCELLED`. Aprobar confirma la cita; los otros dos liberan la franja sin
+  penalizar. No hay cobro real y responde 503 si `PASARELA_WEBHOOK_TOKEN` está vacío.
+
+Un abono ajeno responde 404. `GET /api/v1/appointments` incluye la retención vigente
+(`status: "AWAITING_DEPOSIT"` con `deposit`) para retomar el pago desde «Mis citas».
+
+## Abono automático al reservar (HU-20, SCRUM-92)
+
+`POST /api/v1/appointments` lee el `RiskScore` del cliente y decide:
+
+| Quién reserva | Resultado |
+| --- | --- |
+| Visitante sin cuenta, cliente sin historial o con puntaje de 30 o menos | `CONFIRMED`, sin abono |
+| Cliente con puntaje **mayor** a 30 | `AWAITING_DEPOSIT`: abono del 50 % del precio, redondeado al peso (mitad hacia arriba), y la franja queda retenida 15 minutos |
+
+La respuesta trae `deposit_required` y `deposit` (`reference`, `amount`,
+`expires_at`, `status`, `risk_score`, `risk_level`). Un servicio sin costo no exige
+abono. Los tres valores salen de `SMARTGUARD_UMBRAL_RIESGO`,
+`SMARTGUARD_PORCENTAJE_ABONO` y `SMARTGUARD_MINUTOS_RETENCION`. Si la pasarela no
+está configurada (`PASARELA_WEBHOOK_TOKEN` vacío), la reserva de un cliente de riesgo
+alto responde 503 y no crea la cita.
+
+- **Una retención por barbería:** un cliente retiene una sola franja a la vez en cada
+  barbería (en barberías distintas sí puede retener a la vez). Una segunda reserva
+  responde 409 con `code: ACTIVE_DEPOSIT_HOLD` y los datos del abono pendiente. Al pagar,
+  ser rechazado, cancelar o vencer, puede volver a reservar de inmediato, haya sido o no
+  penalizado.
+- **Expiración:** si el abono no llega, la cita pasa a `CANCELLED` sin marca de
+  cancelación tardía y el puntaje no cambia. La reserva libera sola las retenciones
+  vencidas, y el comando `expirar_abonos` limpia el resto. En local, `docker compose
+  --profile abonos up -d abonos` lo ejecuta cada minuto; en Render, crea un Cron Job
+  `* * * * *` con `python manage.py expirar_abonos`.
+- **Cancelar la retención:** el cliente la cancela con
+  `POST /api/v1/appointments/{id}/cancel`; no cuenta como tardía y el abono queda
+  `CANCELLED`.
+- **Registro manual:** el administrador registra un pago en efectivo o por transferencia
+  con `POST /api/v1/deposits/{referencia}/register`. Confirma la cita, deja el abono con
+  `source: MANUAL` y guarda quién lo registró. Responde 404 si la referencia es de otra
+  barbería y 409 si ya venció, ya se cerró o el horario quedó bloqueado.
+- **Finanzas:** `monto_abonado` suma el abono aprobado y el estado de pago de la cita
+  pasa a `PARTIAL`.
+
+El envío de la referencia al cliente, los endpoints de consulta y pago del modo de
+pruebas (`GET /deposits/{referencia}` y `POST /deposits/{referencia}/pay`) y el
+descuento del abono en el POS quedan pendientes de sus contratos (SCRUM-95).

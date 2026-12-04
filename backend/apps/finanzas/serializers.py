@@ -126,3 +126,48 @@ class CitaPorCobrarSerializer(serializers.ModelSerializer):
 
     def get_payment_status(self, cita) -> str:
         return services.estado_de_pago(cita)
+
+
+class RangoNominaSerializer(serializers.Serializer):
+    def get_fields(self):
+        return {
+            "from": serializers.DateField(source="desde", required=False),
+            "to": serializers.DateField(source="hasta", required=False),
+        }
+
+    def validate(self, attrs):
+        desde = attrs.get("desde")
+        hasta = attrs.get("hasta")
+        if desde is not None and hasta is not None and desde > hasta:
+            raise serializers.ValidationError(
+                {"to": "La fecha final debe ser igual o posterior a la inicial."}
+            )
+        return attrs
+
+
+class NominaBarberoSerializer(serializers.Serializer):
+    barber_id = serializers.IntegerField(source="pk")
+    name = serializers.CharField()
+    commission_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    pending_balance = serializers.DecimalField(max_digits=None, decimal_places=0)
+    period_total = serializers.DecimalField(max_digits=None, decimal_places=0)
+    services_count = serializers.IntegerField()
+
+
+class DetalleComisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    date = serializers.DateTimeField(source="payment.paid_at")
+    service_name = serializers.CharField(source="payment.service_name")
+    client_name = serializers.CharField(source="payment.client_name")
+    base_amount = serializers.DecimalField(max_digits=10, decimal_places=2)
+    percent = serializers.DecimalField(
+        source="percentage_applied", max_digits=5, decimal_places=2
+    )
+    amount = serializers.DecimalField(
+        source="commission_amount", max_digits=10, decimal_places=0
+    )
+
+
+class SaldoBarberoSerializer(serializers.Serializer):
+    pending_balance = serializers.DecimalField(max_digits=None, decimal_places=0)
+    commissions = DetalleComisionSerializer(many=True)

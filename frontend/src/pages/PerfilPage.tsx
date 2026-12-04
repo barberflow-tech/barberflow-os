@@ -3,20 +3,30 @@ import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import { ArrowLeft, CalendarPlus, Moon, Sun, Sunset } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { botonPrimario, titulo } from '@/components/booking/wizard/estilos'
+import { Link, useNavigate } from 'react-router-dom'
+import { PasoAbono } from '@/components/booking/wizard/PasoAbono'
+import {
+  botonPrimario,
+  botonSecundario,
+  titulo,
+} from '@/components/booking/wizard/estilos'
+import { fechaLarga } from '@/components/booking/wizard/formato'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
 import { AvisoCita, type Aviso } from '@/components/perfil/AvisoCita'
+import { CitasPagadas } from '@/components/perfil/CitasPagadas'
 import { ModalCancelar } from '@/components/perfil/ModalCancelar'
 import { ModalReprogramar } from '@/components/perfil/ModalReprogramar'
 import { cancelacionSeraTardia, textoHoras } from '@/components/perfil/reglas'
 import { TarjetaCita } from '@/components/perfil/TarjetaCita'
 import { TarjetaCitaCancelada } from '@/components/perfil/TarjetaCitaCancelada'
+import { BloqueMiPuntaje } from '@/components/puntajes/BloqueMiPuntaje'
+import type { Abono } from '@/lib/abonoApi'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { periodoSegunHora, primerNombre, saludoSegunHora } from '@/lib/saludo'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useCitasStore } from '@/stores/useCitasStore'
+import { useReservaWizardStore } from '@/stores/useReservaWizardStore'
 
 export function PerfilPage() {
   const user = useAuthStore((s) => s.user)
@@ -32,13 +42,18 @@ export function PerfilPage() {
     cancelarCita,
     reprogramarCita,
   } = useCitasStore()
-  const [vista, setVista] = useState<'proximas' | 'canceladas'>('proximas')
+  const [vista, setVista] = useState<'proximas' | 'pagadas' | 'canceladas'>('proximas')
 
   const [aReprogramar, setAReprogramar] = useState<CitaConfirmada | null>(null)
   const [aCancelar, setACancelar] = useState<CitaConfirmada | null>(null)
   const [cancelando, setCancelando] = useState(false)
   const [errorCancelar, setErrorCancelar] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  // Cita retenida cuyo abono se está pagando (HU-20); mientras exista, ocupa la lista.
+  const [aPagar, setAPagar] = useState<(CitaConfirmada & { abono: Abono }) | null>(null)
+  const navigate = useNavigate()
+  const reiniciarReserva = useReservaWizardStore((s) => s.reiniciar)
+  const [versionPuntaje, setVersionPuntaje] = useState(0)
   // Un solo «ahora» por render para que todas las tarjetas concuerden.
   const [ahora, setAhora] = useState(() => Date.now())
 
@@ -58,9 +73,23 @@ export function PerfilPage() {
     return () => clearInterval(id)
   }, [])
 
-  function abrirVista(nueva: 'proximas' | 'canceladas') {
+  function abrirVista(nueva: typeof vista) {
     setVista(nueva)
     if (nueva === 'canceladas') void fetchCanceladas()
+  }
+
+  function cerrarPago() {
+    setAPagar(null)
+    void fetchMisCitas()
+  }
+
+  function abonoRecibido(cita: CitaConfirmada) {
+    setAviso({
+      tipo: 'exito',
+      titulo: 'Abono recibido',
+      detalle: `Tu cita de ${cita.servicio.nombre} con ${cita.barbero.nombre} quedó confirmada.`,
+    })
+    cerrarPago()
   }
 
   async function confirmarCancelar() {
@@ -69,6 +98,7 @@ export function PerfilPage() {
     setErrorCancelar(null)
     try {
       const { tardia } = await cancelarCita(aCancelar.id)
+      setVersionPuntaje((version) => version + 1)
       setAviso({
         tipo: 'exito',
         titulo: 'Cita cancelada',
@@ -94,7 +124,7 @@ export function PerfilPage() {
     setAviso({
       tipo: 'exito',
       titulo: 'Cita reprogramada',
-      detalle: `Tu cita de ${aReprogramar.servicio.nombre} quedó para el ${fecha} a las ${hora}.`,
+      detalle: `Tu cita de ${aReprogramar.servicio.nombre} quedó para el ${fechaLarga(fecha)} a las ${hora}.`,
     })
     setAReprogramar(null)
   }
@@ -135,6 +165,8 @@ export function PerfilPage() {
             </Link>
           </header>
 
+          <BloqueMiPuntaje version={versionPuntaje} />
+
           <div
             role="tablist"
             aria-label="Tus citas"
@@ -143,6 +175,7 @@ export function PerfilPage() {
             {(
               [
                 ['proximas', 'Próximas'],
+                ['pagadas', 'Pagadas'],
                 ['canceladas', 'Canceladas'],
               ] as const
             ).map(([id, texto]) => (
@@ -164,6 +197,8 @@ export function PerfilPage() {
           </div>
 
           {aviso && <AvisoCita aviso={aviso} onCerrar={() => setAviso(null)} />}
+
+          {vista === 'pagadas' && <CitasPagadas />}
 
           {vista === 'canceladas' && (
             <>
@@ -193,7 +228,31 @@ export function PerfilPage() {
             </>
           )}
 
-          {vista === 'proximas' && (
+          {vista === 'proximas' && aPagar && (
+            <section
+              aria-label="Pago del abono"
+              className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-white/10 dark:bg-[#151915]"
+            >
+              <button
+                type="button"
+                onClick={cerrarPago}
+                className={`${botonSecundario} mb-4 h-9 gap-2`}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Volver a mis citas
+              </button>
+              <PasoAbono
+                cita={aPagar}
+                onAprobado={abonoRecibido}
+                onOtroHorario={() => {
+                  reiniciarReserva()
+                  navigate('/reservar')
+                }}
+              />
+            </section>
+          )}
+
+          {vista === 'proximas' && !aPagar && (
             <>
               {isLoading && (
                 <p className="text-sm text-[#101820]/60 dark:text-[#F7F1E8]/60">
@@ -225,6 +284,10 @@ export function PerfilPage() {
                     cita={cita}
                     ahora={ahora}
                     onReprogramar={() => setAReprogramar(cita)}
+                    onPagar={() => {
+                      setAviso(null)
+                      if (cita.abono) setAPagar({ ...cita, abono: cita.abono })
+                    }}
                     onCancelar={() => {
                       setErrorCancelar(null)
                       setACancelar(cita)

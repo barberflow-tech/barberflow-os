@@ -1,7 +1,5 @@
-// Reputación del barbero (HU-19, SCRUM-90). GET /api/v1/barbers/me/score: solo el
-// rol barbero. El endpoint es de SCRUM-99 y aún no existe. `score` y `level`
-// vienen de las pruebas de QA (rama test/SCRUM-91); `average`, `ratings_count` y
-// `recent_ratings` son una propuesta pendiente de acordar con el backend.
+// Reputación del barbero (HU-19, SCRUM-90). GET /api/v1/barbers/me/score
+// (SCRUM-99): solo el rol barbero.
 import { MENSAJE_SIN_CONEXION } from './mensajes'
 import { useAuthStore } from '@/stores/useAuthStore'
 

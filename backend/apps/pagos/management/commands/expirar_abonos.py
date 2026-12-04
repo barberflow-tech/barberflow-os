@@ -7,4 +7,5 @@ class Command(BaseCommand):
     help = "Expira abonos vencidos y libera sus citas retenidas."
 
     def handle(self, *args, **options):
-        expirar_abonos()
+        expiradas = expirar_abonos()
+        self.stdout.write(f"Abonos expirados: {expiradas}")

@@ -11,15 +11,15 @@ const saldo = {
   commissions: [
     {
       date: '2026-11-19T15:00:00-05:00',
-      service: 'Barba',
-      base: '25000.00',
+      service_name: 'Barba',
+      base_amount: '25000.00',
       percent: '40.00',
       amount: '10000.00',
     },
     {
       date: '2026-11-28T10:30:00-05:00',
-      service: 'Corte clásico',
-      base: '45000.00',
+      service_name: 'Corte clásico',
+      base_amount: '45000.00',
       percent: '45.00',
       amount: '20250.00',
     },

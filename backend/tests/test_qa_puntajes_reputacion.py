@@ -432,7 +432,10 @@ def test_reputacion_con_5_o_mas_calificaciones(e, estrellas, valor, nivel):
 
 
 def test_el_barbero_no_ve_quien_lo_califico(e):
-    calificar(e, cita(e, "COMPLETED", dias=1), 5, comentario="Muy bien")
+    # Los comentarios solo se muestran desde 5 calificaciones (SCRUM-99)
+    reputacion_tras(e, [5, 5, 5, 5])
+    ultima = cita(e, "COMPLETED", dias=5)
+    assert calificar(e, ultima, 5, comentario="Muy bien").status_code == 201
 
     cuerpo = api_de(e["thiago_user"]).get(CONTRATO["mi_reputacion"]).content.decode()
 

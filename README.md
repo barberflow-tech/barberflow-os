@@ -306,6 +306,9 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
 | `GET /api/v1/barbers/candidates` y `POST /api/v1/barbers` | 401 | 403 | 403 | Admin de la barbería: lista usuarios con rol barbero sin ficha y los da de alta |
 | `PATCH /api/v1/barbers/{id}/commission` | 401 | 403 | 403 | Barbero de su barbería activa |
+| `GET /api/v1/payroll` | 401 | 403 | 403 | Nómina de su barbería activa |
+| `GET /api/v1/payroll/{barbero_id}/commissions` | 401 | 403 | 403 | Comisiones de un barbero de su barbería activa |
+| `GET /api/v1/barbers/me/balance` | 401 | 403 | Saldo y comisiones propios | 403 |
 | `GET /api/v1/auth/protected-test` | 401 | 403 | 403 | Permitido |
 | `GET /api/v1/scores/me` | 401 | Puntaje e historial propios | 403 | 403 |
 | `GET /api/v1/scores/clients` | 401 | 403 | 403 | Clientes de la barbería de su membresía activa |
@@ -326,3 +329,13 @@ servicios y ver los inactivos. SCRUM-68 aplica la política de catálogo de esta
 matriz. Las APIs de finanzas, POS y asignación de roles están pendientes de
 incorporar. El 403 para un barbero en una ruta exclusiva de administrador se
 verifica con JWT en `GET /api/v1/auth/protected-test`.
+
+
+## Período de nómina (HU-12)
+
+`GET /api/v1/payroll` y `GET /api/v1/payroll/{barbero_id}/commissions` aceptan
+`from` y `to` opcionales en formato `YYYY-MM-DD`. Las fechas se aplican a
+la fecha del pago en la zona horaria de la barbería e incluyen ambos días
+límite. El rango restringe `period_total`, `services_count` y el detalle
+administrativo. `pending_balance` suma todas las comisiones pendientes del
+barbero. El detalle usa el porcentaje registrado al cobrar.

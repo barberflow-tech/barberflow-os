@@ -1,6 +1,7 @@
 import logging
 
 from django.db import DatabaseError
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -8,17 +9,23 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.barberias.models import barberia_de
-from apps.usuarios.permissions import SoloAdministrador
+from apps.barberos.context import barbero_de
+from apps.barberos.models import Barbero
+from apps.usuarios.permissions import SoloAdministrador, SoloBarbero
 
-from . import services
-from .models import EstadoPago
+from . import nomina, services
+from .models import EstadoComision, EstadoPago
 from .serializers import (
     CitaPorCobrarSerializer,
     CrearPagoSerializer,
+    DetalleComisionSerializer,
+    NominaBarberoSerializer,
     PagoAdminResumenSerializer,
     PagoResumenSerializer,
     PagosDelDiaQuerySerializer,
+    RangoNominaSerializer,
     ReciboSerializer,
+    SaldoBarberoSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -178,3 +185,41 @@ class ReciboView(APIView):
         except services.SinAccesoAlReciboError as exc:
             raise PermissionDenied(str(exc)) from exc
         return Response(ReciboSerializer(pago).data)
+
+
+class NominaView(AdministradorDeBarberiaView):
+    def get(self, request):
+        barberia = self.barberia_administrada(request)
+        rango = RangoNominaSerializer(data=request.query_params)
+        rango.is_valid(raise_exception=True)
+        filas = nomina.listar_nomina(barberia, **rango.validated_data)
+        return Response(NominaBarberoSerializer(filas, many=True).data)
+
+
+class ComisionesBarberoView(AdministradorDeBarberiaView):
+    def get(self, request, barbero_id: int):
+        barberia = self.barberia_administrada(request)
+        barbero = get_object_or_404(Barbero, pk=barbero_id, barberia=barberia)
+        rango = RangoNominaSerializer(data=request.query_params)
+        rango.is_valid(raise_exception=True)
+        comisiones = nomina.listar_comisiones(barbero, **rango.validated_data)
+        return Response(DetalleComisionSerializer(comisiones, many=True).data)
+
+
+class MiSaldoBarberoView(APIView):
+    permission_classes = [SoloBarbero]
+
+    def get(self, request):
+        barbero = barbero_de(request.user)
+        barberia = barberia_de(request.user)
+        if barbero is None or barberia is None or barberia.pk != barbero.barberia_id:
+            raise PermissionDenied("Tu cuenta no está vinculada a un barbero activo.")
+
+        comisiones = list(nomina.listar_comisiones(barbero))
+        saldo = sum(
+            comision.commission_amount
+            for comision in comisiones
+            if comision.status == EstadoComision.PENDING
+        )
+        datos = {"pending_balance": saldo, "commissions": comisiones}
+        return Response(SaldoBarberoSerializer(datos).data)

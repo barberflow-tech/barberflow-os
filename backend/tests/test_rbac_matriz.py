@@ -85,6 +85,14 @@ CASOS = [
     # Pagos (HU-11): cobrar y las listas de caja son del administrador (el cuerpo
     # vacio da 400 al admin: solo se verifica la autorizacion). Mis recibos lo ve
     # cada usuario "como cliente"; el recibo, el admin o el cliente dueño.
+    ("get", "/api/v1/payroll", None, por_rol(401, 403, 403, 200)),
+    (
+        "get",
+        "/api/v1/payroll/{propio}/commissions",
+        None,
+        por_rol(401, 403, 403, 200),
+    ),
+    ("get", "/api/v1/barbers/me/balance", None, por_rol(401, 403, 200, 403)),
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
@@ -244,6 +252,9 @@ RUTAS_REVISADAS = {
     "barberos:horario-semanal",
     "barberos:horario-dia",
     "finanzas:finanzas",
+    "finanzas:nomina",
+    "finanzas:comisiones-barbero",
+    "finanzas:mi-saldo-barbero",
     "finanzas:pagos",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",

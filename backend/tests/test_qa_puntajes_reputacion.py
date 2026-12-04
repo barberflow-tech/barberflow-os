@@ -22,6 +22,16 @@ Hallazgos al preparar los casos (ver LEEME):
   cosa, se cambia REDONDEO_MITAD_ARRIBA.
 
 Las rutas, rutas de import y nombres de campos nuevos viven en CONTRATO.
+
+Alineado con develop (2 de diciembre):
+- recalcular_puntaje_cliente(cliente_id, barberia_id=None) recibe el id, no el
+  usuario, y devuelve (puntaje, eventos) (SCRUM-88).
+- La reputacion sale de calcular_reputacion(notas) -> ReputacionBarbero(valor,
+  nivel) y los niveles de NIVELES_REPUTACION (rama de SCRUM-87, sin fusionar).
+  No hay una funcion nivel_barbero.
+- Las calificaciones (POST /appointments/{id}/rating) y GET /barbers/me/score
+  son de SCRUM-99, que aun no existe: esas pruebas fallan con 404 hasta que
+  entre.
 """
 
 from datetime import time, timedelta
@@ -52,7 +62,8 @@ CONTRATO = {
     # Funciones de SUB-19-A / SUB-19-B
     "recalcular_cliente": "apps.puntajes.services.recalcular_puntaje_cliente",
     "nivel_cliente": "apps.puntajes.scoring.nivel_cliente",
-    "nivel_barbero": "apps.puntajes.scoring.nivel_barbero",
+    "calcular_reputacion": "apps.puntajes.scoring.calcular_reputacion",
+    "niveles_reputacion": "apps.puntajes.scoring.NIVELES_REPUTACION",
     # Campos de respuesta
     "campo_puntaje": "score",
     "campo_nivel": "level",
@@ -117,7 +128,9 @@ def e(make_user):
 
 def cita(e, estado, dias, cliente="sofia", tardia=False):
     """Cita de `cliente` con inicio hace `dias` dias (negativo = en el futuro)."""
-    _contador["minutos"] += 30  # para que no choquen entre si
+    # 31 y no 30: cada cita toma su propio timezone.now(), y con 30 minutos
+    # exactos dos citas del mismo dia se pisaban por milisegundos.
+    _contador["minutos"] += 31
     inicio = timezone.now() - timedelta(days=dias, minutes=_contador["minutos"])
     return Cita.objects.create(
         barberia=e["thiago"].barberia,
@@ -146,8 +159,12 @@ def historial(e, cliente="sofia", **eventos):
         cita(e, "PAID", dias, cliente)
 
 
+def recalcular(e, cliente="sofia"):
+    import_string(CONTRATO["recalcular_cliente"])(e[cliente].pk)
+
+
 def puntaje_de(e, cliente="sofia"):
-    import_string(CONTRATO["recalcular_cliente"])(e[cliente])
+    recalcular(e, cliente)
     respuesta = api_de(e[cliente]).get(CONTRATO["mi_puntaje"])
     assert respuesta.status_code == 200, respuesta.content
     datos = respuesta.json()
@@ -281,7 +298,35 @@ def test_nivel_del_cliente_en_los_bordes(valor, nivel):
     ],
 )
 def test_nivel_del_barbero_en_los_bordes(valor, nivel):
-    assert import_string(CONTRATO["nivel_barbero"])(valor) == nivel
+    niveles = import_string(CONTRATO["niveles_reputacion"])
+
+    assert next(nombre for limite, nombre in niveles if valor <= limite) == nivel
+
+
+# --- Formula de la reputacion (sobre la funcion pura) ----------------------
+
+
+@pytest.mark.parametrize(
+    "notas,valor,nivel",
+    [
+        pytest.param([5, 5, 5, 5], None, "Sin suficientes calificaciones", id="4"),
+        pytest.param([5] * 5, 81, "Excelente", id="5 de cinco"),
+        pytest.param([1] * 5, 31, EN_REVISION, id="5 de uno"),
+        pytest.param([3] * 5, 56, "Bueno", id="5 de tres"),
+        pytest.param([4] * 5, 69, "Bueno", id="5 de cuatro"),
+        pytest.param([5, 5, 5, 5, 4, 4, 4, 3], 76, "Excelente", id="8 mixtas"),
+    ],
+)
+def test_formula_de_la_reputacion(notas, valor, nivel):
+    reputacion = import_string(CONTRATO["calcular_reputacion"])(notas)
+
+    assert (reputacion.valor, reputacion.nivel) == (valor, nivel)
+
+
+@pytest.mark.parametrize("nota", [0, 6, -1, 4.5, True, "5"])
+def test_la_reputacion_rechaza_notas_invalidas(nota):
+    with pytest.raises(ValueError):
+        import_string(CONTRATO["calcular_reputacion"])([5, 5, 5, 5, nota])
 
 
 # --- Calificaciones ---------------------------------------------------------
@@ -403,7 +448,7 @@ def test_el_admin_ve_el_puntaje_y_nivel_de_todos_los_clientes(e):
     historial(e, "sofia", no_show=[5], tardia=[6])
     historial(e, "luis", finalizada=[5])
     for nombre in ("sofia", "luis"):
-        import_string(CONTRATO["recalcular_cliente"])(e[nombre])
+        recalcular(e, nombre)
 
     respuesta = api_de(e["admin"]).get(CONTRATO["puntajes_clientes"])
 
@@ -417,7 +462,7 @@ def test_el_admin_ve_el_puntaje_y_nivel_de_todos_los_clientes(e):
 def test_el_admin_filtra_clientes_por_nivel(e):
     historial(e, "sofia", no_show=[5], tardia=[6])
     for nombre in ("sofia", "luis"):
-        import_string(CONTRATO["recalcular_cliente"])(e[nombre])
+        recalcular(e, nombre)
 
     respuesta = api_de(e["admin"]).get(
         CONTRATO["puntajes_clientes"], {CONTRATO["filtro_nivel"]: "Medio"}
@@ -467,7 +512,7 @@ def test_cada_quien_ve_solo_lo_suyo(e, ruta, quien, esperado):
 def test_mi_puntaje_solo_muestra_el_propio(e):
     historial(e, "sofia", no_show=[5, 6])
     for nombre in ("sofia", "luis"):
-        import_string(CONTRATO["recalcular_cliente"])(e[nombre])
+        recalcular(e, nombre)
 
     datos = api_de(e["luis"]).get(CONTRATO["mi_puntaje"]).json()
 

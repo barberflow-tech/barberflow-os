@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useReservaWizardStore } from './useReservaWizardStore'
 
 export type Role = 'admin' | 'barbero' | 'cliente'
 
@@ -56,6 +57,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
     } catch {
       // sin conexión: se continúa con el cierre local
     }
+    // El asistente guarda la reserva en memoria: no debe verla quien use el equipo después.
+    useReservaWizardStore.getState().reiniciar()
     set({ accessToken: null, user: null, isHydrating: false, sesionCerrada: true })
   },
 

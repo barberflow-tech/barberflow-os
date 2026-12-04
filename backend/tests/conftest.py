@@ -4,7 +4,7 @@ Solo agregan fixtures con nombre propio (`escenario_cobro`, `otra_barberia`,
 `api_de`): no cambian ni reemplazan ninguno de los fixtures de otras pruebas.
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from itertools import count
 from types import SimpleNamespace
@@ -14,10 +14,13 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.barberias.models import Barberia, Membresia
+from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
 from apps.citas.models import Cita
+from apps.citas.services import crear_cita
+from apps.pagos.models import Abono
 
 
 def _fabrica_de_citas(barberia, barbero, servicio, cliente):
@@ -72,6 +75,87 @@ def escenario_cobro(make_user):
         servicio=servicio,
         crear_cita=_fabrica_de_citas(barberia, barbero, servicio, cliente),
     )
+
+
+TOKEN_PASARELA = "token-ficticio-scrum92"
+
+
+def _inicio_local(dias: int = 2, hora: int = 10, minuto: int = 0) -> datetime:
+    """Hora de la barberia dentro de `dias` dias: siempre futura y sin solaparse."""
+    dia = timezone.localdate(timezone=ZONA_HORARIA_BARBERIA) + timedelta(days=dias)
+    return datetime.combine(dia, time(hora, minuto), tzinfo=ZONA_HORARIA_BARBERIA)
+
+
+def _cancelaciones_tardias(e, cliente, veces: int) -> None:
+    """Historial real: `veces` cancelaciones tardias recientes (15 puntos cada una)."""
+    for n in range(1, veces + 1):
+        inicio = timezone.now() - timedelta(days=n, hours=n)
+        Cita.objects.create(
+            barberia=e.barberia,
+            client=cliente,
+            barber=e.barbero,
+            service=e.servicio,
+            start_at=inicio,
+            end_at=inicio + timedelta(minutes=30),
+            price=e.servicio.price,
+            status=Cita.Estado.CANCELLED,
+            cancelled_at=inicio - timedelta(minutes=30),
+            late_cancellation=True,
+        )
+
+
+@pytest.fixture
+def escenario_abono(escenario_cobro, make_user, settings):
+    """`escenario_cobro` listo para reservar con abono (SmartGuard, SCRUM-92).
+
+    Configura el token de la pasarela simulada y agrega: `inicio(dias, hora)`,
+    `con_riesgo(cliente, cancelaciones)` (3 cancelaciones tardias dan 45 puntos,
+    2 dan exactamente 30), `nuevo_cliente(nombre)`, `otro_barbero()` y
+    `reservar(cliente, ...)`, que llama a `crear_cita` del servicio.
+    """
+    settings.PASARELA_WEBHOOK_TOKEN = TOKEN_PASARELA
+    e = escenario_cobro
+
+    def con_riesgo(cliente=None, cancelaciones: int = 3):
+        cliente = cliente or e.cliente
+        _cancelaciones_tardias(e, cliente, cancelaciones)
+        return cliente
+
+    def nuevo_cliente(nombre: str):
+        return make_user("cliente", email=f"{nombre}@barberflow.test")
+
+    def otro_barbero():
+        return Barbero.objects.create(barberia=e.barberia, name="Pedro")
+
+    def reservar(cliente, *, inicio=None, barbero=None, servicio=None, **contacto):
+        return crear_cita(
+            cliente=cliente,
+            barberia=e.barberia,
+            barbero_id=(barbero or e.barbero).pk,
+            servicio_id=(servicio or e.servicio).pk,
+            inicio=inicio or _inicio_local(),
+            **contacto,
+        )
+
+    def retener(cliente=None, **kwargs):
+        """Reserva con riesgo alto: devuelve (cliente, cita en espera, su abono)."""
+        cliente = cliente or con_riesgo()
+        cita = reservar(cliente, **kwargs)
+        return cliente, cita, Abono.objects.get(cita=cita)
+
+    def vencer(abono) -> None:
+        """Simula que ya pasaron los 15 minutos sin que nadie corra la expiracion."""
+        vencimiento = timezone.now() - timedelta(minutes=1)
+        Abono.objects.filter(pk=abono.pk).update(expires_at=vencimiento)
+
+    e.inicio = _inicio_local
+    e.retener = retener
+    e.vencer = vencer
+    e.con_riesgo = con_riesgo
+    e.nuevo_cliente = nuevo_cliente
+    e.otro_barbero = otro_barbero
+    e.reservar = reservar
+    return e
 
 
 @pytest.fixture

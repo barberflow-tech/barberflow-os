@@ -56,6 +56,22 @@ CASOS = [
     ("get", "/api/v1/scores/me", None, por_rol(401, 200, 403, 403)),
     ("get", "/api/v1/scores/clients", None, por_rol(401, 403, 403, 200)),
     ("post", "/api/v1/deposits/webhook", {}, todos(403)),
+    # Registro manual del abono (SCRUM-92): solo el administrador; la referencia
+    # no existe, asi que a el le responde 404 y solo se verifica la autorizacion.
+    (
+        "post",
+        "/api/v1/deposits/sim-desconocida/register",
+        None,
+        por_rol(401, 403, 403, 404),
+    ),
+    # Abono del cliente (SCRUM-95): cualquier sesion, acotado a sus propias citas.
+    ("get", "/api/v1/deposits/sim-desconocida", None, por_rol(401, 404, 404, 404)),
+    (
+        "post",
+        "/api/v1/deposits/sim-desconocida/pay",
+        {"result": "APPROVED"},
+        por_rol(401, 404, 404, 404),
+    ),
     # Cuenta y sesion: publicas.
     ("post", "/api/v1/auth/register", {}, todos(400)),
     ("post", "/api/v1/auth/login", {}, todos(400)),
@@ -69,6 +85,14 @@ CASOS = [
     # Pagos (HU-11): cobrar y las listas de caja son del administrador (el cuerpo
     # vacio da 400 al admin: solo se verifica la autorizacion). Mis recibos lo ve
     # cada usuario "como cliente"; el recibo, el admin o el cliente dueño.
+    ("get", "/api/v1/payroll", None, por_rol(401, 403, 403, 200)),
+    (
+        "get",
+        "/api/v1/payroll/{propio}/commissions",
+        None,
+        por_rol(401, 403, 403, 200),
+    ),
+    ("get", "/api/v1/barbers/me/balance", None, por_rol(401, 403, 200, 403)),
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
@@ -163,6 +187,14 @@ CASOS = [
     ),
     # Barberos y sus servicios: el listado es publico; asignar es del admin.
     ("get", "/api/v1/barbers", None, todos(200)),
+    ("get", "/api/v1/barbers/candidates", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/barbers", {}, por_rol(401, 403, 403, 400)),
+    (
+        "patch",
+        "/api/v1/barbers/{propio}/commission",
+        {"commission_percent": "40.00"},
+        por_rol(401, 403, 403, 200),
+    ),
     ("get", "/api/v1/barbers/me/services", None, por_rol(401, 403, 200, 403)),
     (
         "put",
@@ -187,6 +219,9 @@ CASOS = [
 # Nombre (con namespace) de cada ruta de la API revisada contra la matriz.
 RUTAS_REVISADAS = {
     "pagos:webhook-abono",
+    "pagos:registrar-abono",
+    "pagos:consultar-abono",
+    "pagos:pagar-abono",
     "usuarios:register",
     "usuarios:login",
     "usuarios:logout",
@@ -209,12 +244,17 @@ RUTAS_REVISADAS = {
     "catalogo:service-detail",
     "barberos:barber-portfolio-upload",
     "barberos:barber-list",
+    "barberos:barber-candidates",
     "barberos:barber-my-services",
+    "barberos:barber-commission",
     "barberos:barber-services",
     "barberos:portfolio-public",
     "barberos:horario-semanal",
     "barberos:horario-dia",
     "finanzas:finanzas",
+    "finanzas:nomina",
+    "finanzas:comisiones-barbero",
+    "finanzas:mi-saldo-barbero",
     "finanzas:pagos",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",

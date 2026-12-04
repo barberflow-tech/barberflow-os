@@ -1,10 +1,13 @@
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
+  altaBarberoApi,
   asignarServiciosApi,
   BarberosError,
   listarBarberosApi,
+  listarCandidatosApi,
   type BarberoApi,
+  type CandidatoBarbero,
 } from '@/lib/barberosApi'
 import { listarServiciosApi, type ServicioApi } from '@/lib/catalogoApi'
 import { AdminShell } from './AdminShell'
@@ -55,6 +58,16 @@ export function BarberosManager() {
         servicios y los clientes solo lo verán al reservarlos.
       </p>
 
+      {estado === 'listo' && (
+        <AltaBarberos
+          onAlta={(nuevo) =>
+            setBarberos((lista) =>
+              [...lista, nuevo].sort((a, b) => a.name.localeCompare(b.name)),
+            )
+          }
+        />
+      )}
+
       {estado === 'cargando' && (
         <p role="status" className="mt-12 text-app-fg/60">
           Cargando barberos…
@@ -84,6 +97,100 @@ export function BarberosManager() {
         </ul>
       )}
     </AdminShell>
+  )
+}
+
+/** Usuarios con rol «Barbero» que aún no aparecen como barberos. */
+function AltaBarberos({ onAlta }: { onAlta: (barbero: BarberoApi) => void }) {
+  const [candidatos, setCandidatos] = useState<CandidatoBarbero[]>([])
+  const [nombres, setNombres] = useState<Record<number, string>>({})
+  const [guardando, setGuardando] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    listarCandidatosApi()
+      .then((lista) => vigente && setCandidatos(lista))
+      .catch((e: unknown) => {
+        if (vigente) setError(e instanceof Error ? e.message : 'No se pudo cargar.')
+      })
+    return () => {
+      vigente = false
+    }
+  }, [])
+
+  async function darDeAlta(candidato: CandidatoBarbero) {
+    setError(null)
+    setAviso(null)
+    setGuardando(candidato.user_id)
+    try {
+      const nombre = nombres[candidato.user_id] ?? candidato.name
+      const nuevo = await altaBarberoApi(candidato.user_id, nombre.trim())
+      setCandidatos((lista) => lista.filter((c) => c.user_id !== candidato.user_id))
+      onAlta(nuevo)
+      setAviso(
+        `${nuevo.name} ya es barbero. Asígnale sus servicios y revisa su horario en Horarios.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo dar de alta al barbero.')
+    } finally {
+      setGuardando(null)
+    }
+  }
+
+  return (
+    <div className="mt-8">
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      {aviso && (
+        <p role="status" className="mb-4 text-sm text-brand">
+          {aviso}
+        </p>
+      )}
+      {candidatos.length === 0 ? (
+        <p className="text-xs text-app-fg/45">
+          Para sumar un barbero, asígnale primero el rol «Barbero» en Usuarios.
+        </p>
+      ) : (
+        <section
+          aria-label="Barberos por dar de alta"
+          className="rounded-2xl border border-brand/40 p-6"
+        >
+          <h2 className="font-['Playfair_Display',serif] text-2xl">Por dar de alta</h2>
+          <ul className="mt-4 space-y-3">
+            {candidatos.map((c) => (
+              <li key={c.user_id} className="flex flex-wrap items-center gap-3">
+                <input
+                  aria-label={`Nombre público de ${c.email}`}
+                  value={nombres[c.user_id] ?? c.name}
+                  maxLength={150}
+                  onChange={(e) =>
+                    setNombres((previos) => ({
+                      ...previos,
+                      [c.user_id]: e.target.value,
+                    }))
+                  }
+                  className="rounded-xl border border-app-fg/15 bg-app-fg/5 px-4 py-2 text-sm focus:border-brand focus:outline-none"
+                />
+                <span className="flex-1 text-sm text-app-fg/50">{c.email}</span>
+                <button
+                  type="button"
+                  disabled={guardando !== null}
+                  onClick={() => void darDeAlta(c)}
+                  className={botonDorado}
+                >
+                  {guardando === c.user_id ? 'Guardando…' : 'Dar de alta'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }
 

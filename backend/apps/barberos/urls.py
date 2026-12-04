@@ -3,9 +3,11 @@ from django.urls import re_path
 from .views import (
     BarberoListView,
     BarberoServiciosAdminView,
+    CandidatosBarberoView,
     HorarioDiaView,
     HorarioSemanalView,
     MisServiciosView,
+    PorcentajeComisionView,
     PortafolioPublicoView,
     PortfolioBarberoUploadView,
 )
@@ -34,7 +36,17 @@ urlpatterns = [
         MisServiciosView.as_view(),
         name="barber-my-services",
     ),
+    re_path(
+        r"^barbers/(?P<barbero_id>\d{1,18})/commission/?$",
+        PorcentajeComisionView.as_view(),
+        name="barber-commission",
+    ),
     re_path(r"^barbers/?$", BarberoListView.as_view(), name="barber-list"),
+    re_path(
+        r"^barbers/candidates/?$",
+        CandidatosBarberoView.as_view(),
+        name="barber-candidates",
+    ),
     re_path(
         r"^barbers/(?P<pk>\d+)/services/?$",
         BarberoServiciosAdminView.as_view(),

@@ -9,15 +9,18 @@ from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Sum
 from django.utils import timezone
 
 from apps.barberias.models import Barberia, barberia_de
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
+from apps.barberos.models import Barbero
 from apps.citas.models import Cita
+from apps.pagos.models import Abono, EstadoAbono
 from apps.usuarios.models import Rol, nombre_de, rol_de
 
-from .models import ContadorRecibo, EstadoPago, Pago
+from .comisiones import calcular_monto_comision
+from .models import Comision, ContadorRecibo, EstadoComision, EstadoPago, Pago
 
 LONGITUD_NOMBRE = 150
 
@@ -56,12 +59,19 @@ def formatear_codigo_recibo(numero: int) -> str:
 
 
 def monto_abonado(cita: Cita) -> Decimal:
-    """Abono aprobado de la cita. Cero hasta que HU-20 registre los abonos.
+    """Monto del abono APROBADO de la cita (HU-20); cero si no tiene o sigue pendiente.
 
-    Es el unico punto que hay que conectar para que `estado_de_pago` empiece a
-    devolver `PARTIAL`.
+    Un abono pendiente, vencido o cancelado no cuenta: solo el pagado hace que
+    `estado_de_pago` devuelva `PARTIAL`. Una cita sin guardar no tiene abono.
     """
-    return Decimal("0")
+    if cita.pk is None:
+        return Decimal("0")
+    monto = (
+        Abono.objects.filter(cita_id=cita.pk, status=EstadoAbono.APPROVED)
+        .values_list("amount", flat=True)
+        .first()
+    )
+    return monto if monto is not None else Decimal("0")
 
 
 def estado_de_pago(cita: Cita) -> EstadoPago:
@@ -148,6 +158,24 @@ def _crear_pago(
     )
 
 
+def _crear_comision(pago: Pago, barbero: Barbero) -> Comision:
+    """Crea la comision del pago con el porcentaje vigente del barbero (HU-12).
+
+    Copia el porcentaje y la base: el historial no cambia si luego cambia el
+    porcentaje. Se llama dentro de la transaccion del cobro y usa `create`, no
+    `get_or_create`: un duplicado debe fallar, no pasar desapercibido.
+    """
+    porcentaje = barbero.commission_percent
+    return Comision.objects.create(
+        payment=pago,
+        barber=barbero,
+        barberia=pago.barberia,
+        percentage_applied=porcentaje,
+        base_amount=pago.amount,
+        commission_amount=calcular_monto_comision(pago.amount, porcentaje),
+    )
+
+
 def _marcar_cita_pagada(cita: Cita) -> None:
     cita.status = Cita.Estado.PAID
     cita.save(update_fields=["status", "updated_at"])
@@ -165,7 +193,8 @@ def registrar_pago(
     """Cobra una cita COMPLETED de forma atomica: crea el pago y la deja PAID (HU-11).
 
     Todo ocurre en una sola `transaction.atomic()`: o se guardan el pago, su
-    numero de recibo y el cambio de estado, o no se guarda nada.
+    numero de recibo, la comision del barbero (HU-12) y el cambio de estado, o
+    no se guarda nada.
 
     Doble cobro y carreras, en tres capas:
     1. Se bloquea la fila de la cita (FOR UPDATE). Un segundo cobro espera, y al
@@ -174,6 +203,10 @@ def registrar_pago(
        un cobro rechazado no consume numero de recibo.
     3. La BD tiene la cita unica en Pago, como respaldo si algun camino se
        salta el bloqueo.
+
+    La comision se crea justo despues del pago y antes de marcar la cita PAID:
+    ese `save()` recalcula SmartGuard, asi que lo que puede fallar va antes. El
+    barbero ya viene cargado con la cita; no se bloquea su fila.
 
     Orden de bloqueos: cita -> contador. Solo este caso de uso toma el contador y
     siempre despues de la cita, asi que no puede formarse un ciclo de espera.
@@ -191,6 +224,7 @@ def registrar_pago(
                 referencia=referencia,
                 momento=momento,
             )
+            _crear_comision(pago, cita.barber)
             _marcar_cita_pagada(cita)
             return pago
     except IntegrityError as exc:
@@ -198,6 +232,35 @@ def registrar_pago(
         if Pago.objects.filter(appointment_id=cita_id).exists():
             raise PagoYaRegistradoError("La cita ya fue pagada.") from exc
         raise
+
+
+def _comisiones_pendientes() -> QuerySet[Comision]:
+    return Comision.objects.filter(status=EstadoComision.PENDING)
+
+
+def saldo_pendiente(barbero: Barbero) -> Decimal:
+    """Saldo del barbero: la suma de sus comisiones PENDING (cero si no tiene).
+
+    Se calcula al consultar y no se guarda, asi nunca se desfasa del detalle.
+    """
+    suma = (
+        _comisiones_pendientes()
+        .filter(barber=barbero)
+        .aggregate(total=Sum("commission_amount"))
+    )
+    return suma["total"] or Decimal("0")
+
+
+def saldos_pendientes_por_barbero(barberia: Barberia) -> dict[int, Decimal]:
+    """Saldo pendiente de cada barbero de la barberia que tenga comisiones PENDING."""
+    filas = (
+        _comisiones_pendientes()
+        .filter(barberia=barberia)
+        .values("barber_id")
+        .annotate(total=Sum("commission_amount"))
+        .order_by("barber_id")
+    )
+    return {fila["barber_id"]: fila["total"] for fila in filas}
 
 
 def listar_citas_por_cobrar(barberia: Barberia) -> QuerySet[Cita]:

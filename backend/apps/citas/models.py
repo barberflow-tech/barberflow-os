@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.db import models, router, transaction
+from django.utils import timezone
 
 
 class TsTzRange(models.Func):
@@ -18,6 +19,17 @@ class CitaQuerySet(models.QuerySet):
         """Citas que ocupan su franja en la agenda (todas menos canceladas)."""
         return self.exclude(status=Cita.Estado.CANCELLED)
 
+    @staticmethod
+    def retencion_vencida() -> models.Q:
+        """Cita en espera de abono cuyo plazo ya paso (HU-20).
+
+        Aunque el job de expiracion aun no la cancele, su franja ya esta libre: la
+        agenda y la disponibilidad no deben mostrarla como ocupada.
+        """
+        return models.Q(
+            status="AWAITING_DEPOSIT", abono__expires_at__lte=timezone.now()
+        )
+
     def solapadas(
         self, barbero, inicio: datetime, fin: datetime, excluyendo: int | None = None
     ):
@@ -26,8 +38,10 @@ class CitaQuerySet(models.QuerySet):
         `excluyendo` (ID de cita) deja fuera a la cita que se está moviendo:
         sin eso, reprogramarla 15 min chocaría con su propia franja anterior.
         """
-        solapadas = self.activas().filter(
-            barber=barbero, start_at__lt=fin, end_at__gt=inicio
+        solapadas = (
+            self.activas()
+            .exclude(self.retencion_vencida())
+            .filter(barber=barbero, start_at__lt=fin, end_at__gt=inicio)
         )
         if excluyendo is not None:
             solapadas = solapadas.exclude(pk=excluyendo)
@@ -127,6 +141,15 @@ class Cita(models.Model):
             # Respaldo en BD: aunque algun camino se salte el bloqueo del
             # servicio, PostgreSQL rechaza dos citas activas solapadas del
             # mismo barbero.
+            # HU-20: un cliente retiene una sola franja por barberia a la vez
+            # mientras espera su abono. Al pagar, vencer o cancelar la cita deja de
+            # estar en espera y puede volver a retener. Es el respaldo en BD de la
+            # revision de `crear_cita` ante dos reservas simultaneas.
+            models.UniqueConstraint(
+                fields=["client", "barberia"],
+                condition=models.Q(status="AWAITING_DEPOSIT"),
+                name="cita_una_retencion_por_cliente_barberia",
+            ),
             ExclusionConstraint(
                 name="cita_sin_solapamiento_por_barbero",
                 expressions=[

@@ -1,11 +1,23 @@
-import { AlertTriangle, CalendarClock, Clock, Trash2 } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Clock, CreditCard, Trash2 } from 'lucide-react'
 import type { CitaConfirmada } from '@/lib/reservaApi'
 import { cn } from '@/lib/utils'
-import { botonSecundario, titulo } from '@/components/booking/wizard/estilos'
-import { fechaLocal, formatearPrecio } from '@/components/booking/wizard/formato'
+import {
+  botonPrimario,
+  botonSecundario,
+  titulo,
+} from '@/components/booking/wizard/estilos'
+import {
+  conMayusculaInicial,
+  fechaLocal,
+  formatearPrecio,
+} from '@/components/booking/wizard/formato'
 import { puedeReprogramar, textoHoras } from './reglas'
 
 const ESTADOS: Record<string, { texto: string; clase: string }> = {
+  AWAITING_DEPOSIT: {
+    texto: 'Esperando abono',
+    clase: 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-200',
+  },
   PENDING: {
     texto: 'Pendiente',
     clase: 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-200',
@@ -39,15 +51,33 @@ interface Props {
   ahora: number
   onReprogramar: () => void
   onCancelar: () => void
+  /** Retoma el pago de una cita retenida (HU-20). */
+  onPagar: () => void
 }
 
-export function TarjetaCita({ cita, ahora, onReprogramar, onCancelar }: Props) {
+/** «08:45», en la hora de la barbería. */
+const horaLegible = (iso: string) =>
+  new Date(iso).toLocaleTimeString('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'America/Bogota',
+  })
+
+export function TarjetaCita({
+  cita,
+  ahora,
+  onReprogramar,
+  onCancelar,
+  onPagar,
+}: Props) {
   const fecha = fechaLocal(cita.inicio.slice(0, 10))
   const hora = cita.inicio.slice(11, 16)
   const estado = ESTADOS[cita.estado] ?? {
     texto: cita.estado,
     clase: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/60',
   }
+  const porPagar = cita.estado === 'AWAITING_DEPOSIT' ? cita.abono : undefined
   const reprogramable = puedeReprogramar(cita, ahora)
 
   return (
@@ -83,12 +113,14 @@ export function TarjetaCita({ cita, ahora, onReprogramar, onCancelar }: Props) {
             </span>
           </div>
 
-          <p className="mt-1 text-sm font-medium capitalize text-[#0B1B3A] dark:text-[#f4f1e9]">
-            {fecha.toLocaleDateString('es-CO', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-            })}{' '}
+          <p className="mt-1 text-sm font-medium text-[#0B1B3A] dark:text-[#f4f1e9]">
+            {conMayusculaInicial(
+              fecha.toLocaleDateString('es-CO', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              }),
+            )}{' '}
             · {hora}
           </p>
 
@@ -130,27 +162,40 @@ export function TarjetaCita({ cita, ahora, onReprogramar, onCancelar }: Props) {
         <p
           className={cn(
             'text-xs',
-            reprogramable
+            reprogramable || porPagar
               ? 'text-slate-500 dark:text-white/50'
               : 'font-medium text-amber-700 dark:text-amber-300',
           )}
         >
-          {reprogramable
-            ? cita.reprogramarAntes
-              ? `Puedes reprogramar hasta el ${limiteLegible(cita.reprogramarAntes)}.`
-              : ''
-            : `Faltan menos de ${textoHoras(cita.horasAntelacion)}: ya no se puede reprogramar. Si cancelas, quedará como cancelación tardía.`}
+          {porPagar
+            ? `Paga tu abono de ${formatearPrecio(porPagar.monto)} antes de las ${horaLegible(porPagar.venceEn)} para asegurar tu franja.`
+            : reprogramable
+              ? cita.reprogramarAntes
+                ? `Puedes reprogramar hasta el ${limiteLegible(cita.reprogramarAntes)}.`
+                : ''
+              : `Faltan menos de ${textoHoras(cita.horasAntelacion)}: ya no se puede reprogramar. Si cancelas, quedará como cancelación tardía.`}
         </p>
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onReprogramar}
-            disabled={!reprogramable}
-            className={`${botonSecundario} h-10 gap-2`}
-          >
-            <CalendarClock className="size-4" aria-hidden="true" />
-            Reprogramar
-          </button>
+          {porPagar ? (
+            <button
+              type="button"
+              onClick={onPagar}
+              className={`${botonPrimario} h-10 gap-2`}
+            >
+              <CreditCard className="size-4" aria-hidden="true" />
+              Pagar abono
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onReprogramar}
+              disabled={!reprogramable}
+              className={`${botonSecundario} h-10 gap-2`}
+            >
+              <CalendarClock className="size-4" aria-hidden="true" />
+              Reprogramar
+            </button>
+          )}
           <button
             type="button"
             onClick={onCancelar}

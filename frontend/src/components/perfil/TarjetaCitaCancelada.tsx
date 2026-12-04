@@ -2,7 +2,11 @@ import { Clock } from 'lucide-react'
 import type { CitaHistorial } from '@/lib/reservaApi'
 import { cn } from '@/lib/utils'
 import { titulo } from '@/components/booking/wizard/estilos'
-import { fechaLocal, formatearPrecio } from '@/components/booking/wizard/formato'
+import {
+  conMayusculaInicial,
+  fechaLocal,
+  formatearPrecio,
+} from '@/components/booking/wizard/formato'
 
 const MOTIVOS = {
   cancelled: {
@@ -44,12 +48,14 @@ export function TarjetaCitaCancelada({ cita }: { cita: CitaHistorial }) {
         </span>
       </div>
 
-      <p className="mt-1 text-sm font-medium capitalize text-[#0B1B3A] dark:text-[#f4f1e9]">
-        {fecha.toLocaleDateString('es-CO', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        })}{' '}
+      <p className="mt-1 text-sm font-medium text-[#0B1B3A] dark:text-[#f4f1e9]">
+        {conMayusculaInicial(
+          fecha.toLocaleDateString('es-CO', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          }),
+        )}{' '}
         · {hora}
       </p>
 

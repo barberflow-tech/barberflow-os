@@ -1,6 +1,7 @@
 import logging
 from contextlib import contextmanager
 
+from django.contrib.auth import get_user_model
 from django.db import DatabaseError, transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404
@@ -21,10 +22,12 @@ from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero, PortfolioBarbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
+from apps.usuarios.models import Rol, nombre_de
 from apps.usuarios.permissions import AdminOBarbero, SoloAdministrador, SoloBarbero
 
 from . import services_horarios
 from .serializers import (
+    AltaBarberoSerializer,
     AsignarServiciosSerializer,
     BarberoPublicoSerializer,
     ConflictoCitaSerializer,
@@ -33,6 +36,7 @@ from .serializers import (
     HorarioDiaEntradaSerializer,
     HorarioSemanalEntradaSerializer,
     HorarioSemanalSerializer,
+    PorcentajeComisionSerializer,
     PortfolioBarberoSerializer,
     PortfolioUploadSerializer,
     ServicioPortafolioSerializer,
@@ -312,10 +316,72 @@ def _barberos_visibles():
     )
 
 
-class BarberoListView(APIView):
-    """Barberos de la barbería; con ?service=<id> solo los que hacen ese servicio."""
+def _barberia_del_admin(request):
+    barberia = barberia_de(request.user)
+    if barberia is None:
+        raise PermissionDenied("El usuario no pertenece a ninguna barbería.")
+    return barberia
 
-    permission_classes = [AllowAny]
+
+def _usuarios_sin_ficha(barberia):
+    """Usuarios con rol barbero de la barbería que aún no tienen ficha."""
+    return (
+        get_user_model()
+        .objects.filter(
+            membresia__barberia=barberia,
+            perfil__role=Rol.BARBERO,
+            barbero__isnull=True,
+        )
+        .select_related("perfil")
+        .order_by("email")
+    )
+
+
+def _nombre_publico(usuario) -> str:
+    return nombre_de(usuario).strip() or usuario.email.split("@")[0]
+
+
+class BarberoListView(APIView):
+    """Barberos de la barbería; con ?service=<id> solo los que hacen ese servicio.
+
+    El POST da de alta como barbero a un usuario que ya tiene ese rol.
+    """
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), SoloAdministrador()]
+        return [AllowAny()]
+
+    def post(self, request):
+        barberia = _barberia_del_admin(request)
+        entrada = AltaBarberoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            # Bloquear al usuario serializa dos altas simultáneas de la misma persona.
+            usuario = (
+                _usuarios_sin_ficha(barberia)
+                .select_for_update(of=("self",))
+                .filter(pk=entrada.validated_data["user_id"])
+                .first()
+            )
+            if usuario is None or Barbero.objects.filter(user_id=usuario.pk).exists():
+                return Response(
+                    {
+                        "user_id": [
+                            "Debe ser un usuario de tu barbería con rol barbero "
+                            "y sin ficha."
+                        ]
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            nombre = entrada.validated_data["name"] or _nombre_publico(usuario)
+            barbero = Barbero.objects.create(
+                barberia=barberia, user=usuario, name=nombre[:150]
+            )
+        return Response(
+            BarberoPublicoSerializer(barbero).data, status=status.HTTP_201_CREATED
+        )
 
     def get(self, request):
         barberos = _barberos_visibles()
@@ -330,6 +396,21 @@ class BarberoListView(APIView):
                 servicios__pk=int(servicio), servicios__is_active=True
             )
         return Response(BarberoPublicoSerializer(barberos.distinct(), many=True).data)
+
+
+class CandidatosBarberoView(APIView):
+    """Usuarios con rol barbero que el administrador aún puede dar de alta."""
+
+    permission_classes = [IsAuthenticated, SoloAdministrador]
+
+    def get(self, request):
+        barberia = _barberia_del_admin(request)
+        return Response(
+            [
+                {"user_id": u.pk, "name": _nombre_publico(u), "email": u.email}
+                for u in _usuarios_sin_ficha(barberia)
+            ]
+        )
 
 
 class BarberoServiciosAdminView(APIView):
@@ -351,6 +432,20 @@ class BarberoServiciosAdminView(APIView):
             )
         barbero.servicios.set(servicios)
         return Response(BarberoPublicoSerializer(barbero).data)
+
+
+class PorcentajeComisionView(APIView):
+    permission_classes = [IsAuthenticated, SoloAdministrador]
+
+    def patch(self, request, barbero_id: int):
+        barberia = barberia_de(request.user)
+        if barberia is None:
+            raise PermissionDenied("El usuario no pertenece a ninguna barbería.")
+        barbero = get_object_or_404(Barbero, pk=barbero_id, barberia=barberia)
+        serializer = PorcentajeComisionSerializer(barbero, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class PortafolioPublicoView(APIView):

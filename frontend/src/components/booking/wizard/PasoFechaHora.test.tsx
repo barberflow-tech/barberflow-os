@@ -105,3 +105,31 @@ describe('PasoFechaHora: días según el horario del barbero', () => {
     expect(listarFranjas).not.toHaveBeenCalled()
   })
 })
+
+describe('PasoFechaHora: «hoy» es el de la barbería', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it.each(['Asia/Tokyo', 'America/Los_Angeles', 'America/Bogota'])(
+    'Dado un dispositivo en %s a las 23:30 del 18 en Colombia, Cuando abre el calendario, Entonces hoy sigue siendo el 18',
+    async (zona) => {
+      vi.stubEnv('TZ', zona)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-11-18T23:30:00-05:00'))
+      prepararBarbero(barbero([0, 1, 2, 3, 4, 5, 6]))
+      render(<PasoFechaHora />)
+
+      expect(
+        screen.getByRole('button', { name: /miércoles, 18 de noviembre/i }),
+      ).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: /martes, 17 de noviembre/i }),
+      ).toBeDisabled()
+      await waitFor(() =>
+        expect(useReservaWizardStore.getState().fecha).toBe('2026-11-18'),
+      )
+    },
+  )
+})

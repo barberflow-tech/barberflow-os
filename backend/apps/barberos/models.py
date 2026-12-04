@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -30,12 +32,26 @@ class Barbero(models.Model):
         related_name="barberos",
         help_text="Servicios que realiza este barbero (los asigna el admin).",
     )
+    commission_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    commission_percent__gte=0, commission_percent__lte=100
+                ),
+                name="barbero_porcentaje_comision_valido",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name

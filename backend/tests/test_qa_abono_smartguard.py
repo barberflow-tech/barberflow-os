@@ -14,6 +14,17 @@ Sobre el umbral: con los pesos de HU-19 un historial real da 30 o 33 (32,5
 redondeado), nunca 31. Por eso el borde se prueba con 30 y 33.
 
 Las rutas, rutas de import y nombres de campos nuevos viven en CONTRATO.
+
+Alineado con develop (2 de diciembre):
+- La pasarela de pruebas, el webhook y la expiracion ya existen (SCRUM-93). La
+  regla del umbral dentro de la reserva todavia no (SCRUM-92 y SCRUM-95), asi
+  que las pruebas de umbral, monto y vencimiento fallan hasta que entre.
+- Mientras tanto, la reserva con abono se arma con crear_abono(), el punto de
+  integracion que dejo SCRUM-93, y no con POST /appointments. Asi el webhook y
+  la expiracion se prueban desde ya.
+- recalcular_puntaje_cliente recibe el id del cliente, no el usuario.
+- El token del webhook se fija en la prueba con el fixture settings, porque en
+  el CI PASARELA_WEBHOOK_TOKEN viene vacio y crear_abono se niega a operar.
 """
 
 from datetime import datetime, timedelta
@@ -44,6 +55,8 @@ CONTRATO = {
     "ajuste_token": "PASARELA_WEBHOOK_TOKEN",
     "recalcular_cliente": "apps.puntajes.services.recalcular_puntaje_cliente",
     "expirar_abonos": "apps.pagos.services_abono.expirar_abonos",
+    "crear_abono": "apps.pagos.services_abono.crear_abono",
+    "token_pruebas": "token-de-pruebas-scrum96",
     "estado_espera": "AWAITING_DEPOSIT",
     "campo_abono": "deposit",
     "aprobado": "APPROVED",
@@ -57,6 +70,11 @@ def limpiar_throttle():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def token_de_la_pasarela(settings):
+    setattr(settings, CONTRATO["ajuste_token"], CONTRATO["token_pruebas"])
 
 
 def api_de(usuario):
@@ -127,7 +145,7 @@ def cliente_con_puntaje(make_user, barbero, servicio, puntaje, email):
             status=estado,
             late_cancellation=tardia,
         )
-    import_string(CONTRATO["recalcular_cliente"])(cliente)
+    import_string(CONTRATO["recalcular_cliente"])(cliente.pk)
     return cliente
 
 
@@ -243,16 +261,32 @@ def test_visitante_sin_cuenta_reserva_sin_abono(barbero, servicio):
 
 @pytest.fixture
 def reserva_con_abono(make_user, barbero, servicio):
+    # Cliente con RiskScore 40 y una cita pendiente a la que se le inicia el
+    # abono del 50 % con 15 minutos de retencion, como lo hara SCRUM-92.
     cliente = cliente_con_puntaje(make_user, barbero, servicio, 40, "a@barberflow.test")
     inicio = hora_local(2, 10)
-    respuesta = reservar(api_de(cliente), barbero, servicio, inicio)
-    assert respuesta.status_code == 201, respuesta.content
-    datos = respuesta.json()
+    cita = Cita.objects.create(
+        barberia=barbero.barberia,
+        client=cliente,
+        barber=barbero,
+        service=servicio,
+        start_at=inicio,
+        end_at=inicio + timedelta(minutes=30),
+        price=servicio.price,
+    )
+    abono = import_string(CONTRATO["crear_abono"])(
+        cita_id=cita.pk,
+        barberia_id=barbero.barberia_id,
+        monto=servicio.price / 2,
+        expira_en=timezone.now() + timedelta(minutes=CONTRATO["minutos_retencion"]),
+    )
+    cita.refresh_from_db()
+    assert cita.status == CONTRATO["estado_espera"]
     return {
         "cliente": cliente,
         "inicio": inicio,
-        "cita_id": datos["id"],
-        "referencia": datos[CONTRATO["campo_abono"]]["reference"],
+        "cita_id": cita.pk,
+        "referencia": abono.reference,
     }
 
 
@@ -352,7 +386,7 @@ def test_la_expiracion_no_sube_el_puntaje_del_cliente(reserva_con_abono):
     antes = api_de(cliente).get("/api/v1/scores/me").json()["score"]
 
     expirar(ahora=timezone.now() + timedelta(minutes=16))
-    import_string(CONTRATO["recalcular_cliente"])(cliente)
+    import_string(CONTRATO["recalcular_cliente"])(cliente.pk)
 
     despues = api_de(cliente).get("/api/v1/scores/me").json()["score"]
     assert despues == antes == 40

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import {
   GaleriaPortafolio,
   type FotoPortafolio,
@@ -37,7 +37,7 @@ function aFoto(f: FotoApi): FotoPortafolio {
   }
 }
 
-export function PortafolioPage({ enlaceAgenda }: { enlaceAgenda?: ReactNode }) {
+export function PortafolioPage() {
   const [fotos, setFotos] = useState<FotoPortafolio[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +90,6 @@ export function PortafolioPage({ enlaceAgenda }: { enlaceAgenda?: ReactNode }) {
 
   return (
     <GaleriaPortafolio
-      enlaceAgenda={enlaceAgenda}
       fotos={fotos}
       cargando={cargando}
       error={error}

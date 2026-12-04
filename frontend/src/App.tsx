@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { BarberosManager } from '@/components/admin/BarberosManager'
 import { HorariosManager } from '@/components/admin/HorariosManager'
 import { RolesManager } from '@/components/admin/RolesManager'
@@ -21,6 +21,7 @@ import PortafolioPage from '@/pages/PortafolioPage'
 import PuntajesAdminPage from '@/pages/PuntajesAdminPage'
 import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
+import SaldoPage from '@/pages/SaldoPage'
 
 export function App() {
   return (
@@ -44,18 +45,8 @@ export function App() {
 
         <Route element={<RoleGuard allowedRoles={['barbero']} />}>
           <Route path="/barbero/agenda" element={<AgendaBarberoPage />} />
-          <Route
-            path="/barbero/portafolio"
-            element={
-              <PortafolioPage
-                enlaceAgenda={
-                  <Link to="/barbero/agenda" className="font-semibold underline">
-                    Mi agenda
-                  </Link>
-                }
-              />
-            }
-          />
+          <Route path="/barbero/portafolio" element={<PortafolioPage />} />
+          <Route path="/barbero/saldo" element={<SaldoPage />} />
         </Route>
 
         {/* Rutas exclusivas de Administrador */}

@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/700.css'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { PestanasBarbero } from '@/components/barbero/PestanasBarbero'
 import { completarCita, listarAgenda, type CitaAgenda } from '@/lib/agendaBarberoApi'
 import { useAuthStore } from '@/stores/useAuthStore'
 
@@ -67,9 +67,7 @@ export function AgendaBarberoPage() {
       <div aria-hidden="true" className="bf-poste h-[18px]" />
       <section className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link to="/barbero/portafolio" className="text-sm font-semibold underline">
-            Mi portafolio
-          </Link>
+          <PestanasBarbero />
           <button
             type="button"
             onClick={() => void logout()}

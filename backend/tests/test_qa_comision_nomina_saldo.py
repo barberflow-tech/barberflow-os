@@ -9,6 +9,15 @@ entero con mitad hacia arriba; el porcentaje se copia al momento del pago, asi
 que cambiarlo despues solo afecta pagos futuros.
 
 Las rutas y nombres de campos nuevos viven en CONTRATO.
+
+Alineado con develop (4 de diciembre, SCRUM-81 y SCRUM-82 ya fusionados):
+- Cada fila de la nomina trae el nombre del barbero en name (y su id en
+  barber_id), no en barber.
+- Cada comision del detalle trae base_amount, service_name y client_name, no
+  base, service y client.
+- El filtro de fechas de la nomina usa el dia de Colombia. La prueba del rango
+  usaba el dia UTC y fallaba despues de las 7 p. m.; ahora usa el de Colombia y
+  deja un dia de margen para que no dependa de la hora en que corre.
 """
 
 from datetime import timedelta
@@ -22,6 +31,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.barberias.models import Membresia
+from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
@@ -42,6 +52,10 @@ CONTRATO = {
     "campo_comisiones": "commissions",
     "filtro_desde": "from",
     "filtro_hasta": "to",
+    "campo_barbero": "name",
+    "campo_base": "base_amount",
+    "campo_servicio": "service_name",
+    "campo_cliente": "client_name",
 }
 
 
@@ -176,10 +190,10 @@ def test_detalle_de_la_comision_guarda_base_y_porcentaje(e):
 
     (comision,) = mi_saldo(e["thiago_user"])[CONTRATO["campo_comisiones"]]
 
-    assert dinero(comision["base"]) == Decimal("50000")
+    assert dinero(comision[CONTRATO["campo_base"]]) == Decimal("50000")
     assert dinero(comision["percent"]) == Decimal("40")
     assert dinero(comision["amount"]) == Decimal("20000")
-    assert comision["service"] == "Servicio 50000"
+    assert comision[CONTRATO["campo_servicio"]] == "Servicio 50000"
 
 
 def test_el_saldo_suma_todas_las_comisiones_pendientes(e):
@@ -273,7 +287,7 @@ def test_nomina_muestra_cada_barbero_con_porcentaje_saldo_y_servicios(e):
     respuesta = e["api_admin"].get(CONTRATO["nomina"])
 
     assert respuesta.status_code == 200
-    filas = {fila["barber"]: fila for fila in respuesta.json()}
+    filas = {fila[CONTRATO["campo_barbero"]]: fila for fila in respuesta.json()}
     assert dinero(filas["Thiago"][CONTRATO["campo_saldo"]]) == Decimal("32000")
     assert filas["Thiago"][CONTRATO["campo_servicios"]] == 2
     assert dinero(filas["Mateo"][CONTRATO["campo_saldo"]]) == Decimal("10000")
@@ -286,19 +300,20 @@ def test_nomina_con_rango_de_fechas_solo_suma_ese_rango(e):
     pagar(e, e["thiago"], "50000", hace=timedelta(days=10))
     pagar(e, e["thiago"], "30000", hace=timedelta(days=3))
     pagar(e, e["thiago"], "25000", hace=timedelta(hours=1))
-    hoy = timezone.localdate()
+    hoy = timezone.localdate(timezone=ZONA_HORARIA_BARBERIA)
 
-    # Cuando el admin filtra los ultimos 5 dias sin contar hoy
+    # Cuando el admin filtra de hace 5 a hace 2 dias (el dia de margen evita
+    # que el pago de hoy caiga en el rango si la prueba corre cerca de medianoche)
     respuesta = e["api_admin"].get(
         CONTRATO["nomina"],
         {
             CONTRATO["filtro_desde"]: (hoy - timedelta(days=5)).isoformat(),
-            CONTRATO["filtro_hasta"]: (hoy - timedelta(days=1)).isoformat(),
+            CONTRATO["filtro_hasta"]: (hoy - timedelta(days=2)).isoformat(),
         },
     )
 
     # Entonces el total del periodo es solo el del pago de hace 3 dias
-    (fila,) = [f for f in respuesta.json() if f["barber"] == "Thiago"]
+    (fila,) = [f for f in respuesta.json() if f[CONTRATO["campo_barbero"]] == "Thiago"]
     assert dinero(fila[CONTRATO["campo_total_periodo"]]) == Decimal("12000")
     assert fila[CONTRATO["campo_servicios"]] == 1
 
@@ -315,7 +330,14 @@ def test_detalle_de_un_barbero_suma_lo_mismo_que_su_saldo(e):
     saldo = dinero(mi_saldo(e["thiago_user"])[CONTRATO["campo_saldo"]])
     assert total == saldo
     for comision in detalle.json():
-        for campo in ("date", "service", "client", "base", "percent", "amount"):
+        for campo in (
+            "date",
+            CONTRATO["campo_servicio"],
+            CONTRATO["campo_cliente"],
+            CONTRATO["campo_base"],
+            "percent",
+            "amount",
+        ):
             assert campo in comision
 
 

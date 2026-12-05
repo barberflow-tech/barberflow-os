@@ -25,6 +25,8 @@ from .serializers import (
     PagosDelDiaQuerySerializer,
     RangoNominaSerializer,
     ReciboSerializer,
+    ResumenDiarioQuerySerializer,
+    ResumenDiarioSerializer,
     SaldoBarberoSerializer,
 )
 
@@ -146,6 +148,19 @@ class PagosView(AdministradorDeBarberiaView):
             raise ErrorAlRegistrarPago() from exc
 
         return Response(ReciboSerializer(pago).data, status=status.HTTP_201_CREATED)
+
+
+class ResumenDiarioView(AdministradorDeBarberiaView):
+    """Detalle y totales de los cobros del día solicitado en hora de Bogotá."""
+
+    def get(self, request) -> Response:
+        barberia = self.barberia_administrada(request)
+        consulta = ResumenDiarioQuerySerializer(data=request.query_params.dict())
+        consulta.is_valid(raise_exception=True)
+        resumen = services.resumir_pagos_del_dia(
+            barberia, consulta.validated_data.get("date")
+        )
+        return Response(ResumenDiarioSerializer(resumen).data)
 
 
 class PagosPendientesView(AdministradorDeBarberiaView):

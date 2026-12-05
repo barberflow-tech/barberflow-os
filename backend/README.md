@@ -1,5 +1,60 @@
 # Backend de BarberFlow OS
 
+## Resumen diario de cobros (HU-13, SCRUM-101)
+
+`GET /api/v1/payments/daily-summary?date=2026-12-05` requiere un JWT de un
+administrador con membresía en una barbería activa. Responde 401 sin autenticación,
+403 sin acceso y 400 si `date` no es una fecha válida en formato `YYYY-MM-DD` o
+no permite calcular el inicio del día siguiente. La barbería se obtiene de la
+membresía del usuario. La ruta dedicada conserva el contrato de arreglo que usa
+la Caja en `GET /api/v1/payments`.
+
+Si se omite `date`, se usa el día actual en `America/Bogota`. El filtro incluye
+la medianoche de inicio y excluye la del día siguiente. `paid_at` usa la misma
+zona. El detalle incluye todos los cobros del día, del más reciente al más
+antiguo, con el identificador descendente como desempate. Los datos del servicio
+y del barbero provienen del pago original. El cobrador se identifica con el
+nombre de su perfil o con su usuario cuando falta el nombre.
+
+Los importes en COP se representan con dos decimales en cadenas. El resumen
+abarca todos los cobros listados y devuelve el conteo y el importe por método.
+Efectivo y tarjeta aparecen incluso cuando tienen cero cobros. Si existe algún
+otro método en los datos del día, se incluye con su propio conteo e importe. Un
+día sin cobros devuelve `transactions: []`, conteos de `0` e importes `"0.00"`.
+
+```json
+{
+  "date": "2026-12-05",
+  "currency": "COP",
+  "summary": {
+    "total_transactions": 1,
+    "total_amount": "25000.00",
+    "by_method": {
+      "CASH": {"count": 1, "total": "25000.00"},
+      "CARD": {"count": 0, "total": "0.00"}
+    }
+  },
+  "transactions": [
+    {
+      "id": 1,
+      "appointment": 8,
+      "receipt_code": "R-000001",
+      "paid_at": "2026-12-05T10:30:00-05:00",
+      "amount": "25000.00",
+      "method": "CASH",
+      "method_label": "Efectivo",
+      "client_name": "Camila",
+      "service_name": "Corte clásico",
+      "barber_name": "Juan",
+      "card_reference": "",
+      "payment_status": "PAID",
+      "collected_by": 5,
+      "collected_by_name": "Andrea Caja"
+    }
+  ]
+}
+```
+
 ## Simulador de abonos de SmartGuard
 
 Configura `PASARELA_WEBHOOK_TOKEN` en el entorno local del backend con un valor

@@ -140,6 +140,11 @@ class PagosView(AdministradorDeBarberiaView):
             raise PagoYaRegistrado(str(exc)) from exc
         except services.CitaNoCobrableError as exc:
             raise CitaNoCobrable(str(exc), exc.estado_cita) from exc
+        except services.JornadaCerradaError as exc:
+            return Response(
+                {"detail": str(exc), "code": "cash_day_closed"},
+                status=status.HTTP_409_CONFLICT,
+            )
         except DatabaseError as exc:
             # registrar_pago ya hizo ROLLBACK; se responde JSON en vez de un 500 HTML.
             logger.exception("Fallo al registrar el pago")

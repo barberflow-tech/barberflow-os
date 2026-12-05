@@ -130,3 +130,43 @@ se calcula al consultar, así que una calificación nueva ya cuenta en la lectur
   deducir quién lo calificó con pocas notas.
 - **Anonimato:** cada calificación reciente muestra solo `stars`, `comment` y `date`
   (el día). Ninguna lectura incluye al cliente, la cita, el servicio ni la hora.
+
+## Cierre de caja (HU-15, SCRUM-109)
+
+La capa de confirmación puede llamar a
+`apps.finanzas.cierre_caja.cerrar_caja(administrador=request.user, dia=fecha)`.
+Debe aplicar `SoloAdministrador` y validar la fecha de la solicitud antes de
+llamar al servicio. El servicio verifica el rol y obtiene la barbería activa
+con `barberia_de`. Una solicitud con la misma barbería y fecha devuelve el
+cierre existente con su administrador, hora y cifras originales.
+
+Cada cierre abarca un día calendario de `America/Bogota`, desde el inicio
+inclusive hasta la medianoche siguiente exclusiva. Consolida los registros
+definitivos de `Pago` por su importe registrado y liquida las comisiones
+`PENDING` de esos pagos por su importe histórico. Un abono de SmartGuard se
+reconoce a través del pago definitivo del checkout. Los abonos sin checkout
+quedan fuera. El servicio rechaza fechas futuras y días sin cobros con
+`FechaCierreInvalidaError` y `CajaSinMovimientosError`, respectivamente. Un
+pago definitivo por importe cero cuenta como movimiento. Se pueden cerrar
+fechas anteriores con pagos elegibles que aún no tengan cierre.
+
+El cierre y el registro de cobros del POS comparten un bloqueo por barbería.
+Si el cobro se confirma primero, se consolida en el cierre de su día. Si
+el cierre se confirma primero, un nuevo cobro del mismo día recibe
+`409 cash_day_closed` y la cita conserva su estado. El día siguiente admite
+cobros y se cierra de forma independiente. El servicio usa el reloj al
+adquirir el bloqueo para asignar el día del cobro.
+
+Para generar el PDF, consulta un `CierreCaja` confirmado, filtrado por la
+barbería del administrador. Usa `total_ingresos`, `total_comisiones` y
+`comisiones_por_barbero` para las cifras. El desglose conserva el nombre del
+barbero registrado en su pago más reciente del día y representa el importe
+en pesos enteros como cadena decimal. Las relaciones `cierre.pagos` y
+`cierre.comisiones` identifican los movimientos consolidados. PostgreSQL
+impide editar o eliminar un cierre confirmado y protege sus movimientos
+contra cambios, borrados y nuevas asociaciones. La confirmación, las
+referencias y la liquidación se guardan en una sola transacción.
+
+La migración conserva los pagos y comisiones previos como movimientos sin
+cierre. Una vez que existan cierres confirmados, volver al esquema anterior
+requeriría una estrategia explícita de conservación del historial financiero.

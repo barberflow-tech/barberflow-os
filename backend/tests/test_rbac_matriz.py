@@ -105,6 +105,7 @@ CASOS = [
     ("get", "/api/v1/barbers/me/balance", None, por_rol(401, 403, 200, 403)),
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
+    ("get", "/api/v1/payments/daily-summary", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/mine", None, por_rol(401, 200, 200, 200)),
     (
@@ -266,6 +267,7 @@ RUTAS_REVISADAS = {
     "finanzas:comisiones-barbero",
     "finanzas:mi-saldo-barbero",
     "finanzas:pagos",
+    "finanzas:resumen-diario",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",

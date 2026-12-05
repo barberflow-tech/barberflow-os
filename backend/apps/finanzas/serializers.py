@@ -3,9 +3,13 @@
 Las reglas (estado de la cita, propiedad, numeracion) viven en `services`.
 """
 
+from datetime import date
+
 from rest_framework import serializers
 
+from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.citas.models import Cita
+from apps.usuarios.models import nombre_de
 
 from . import services
 from .models import EstadoPago, Pago
@@ -35,6 +39,15 @@ class PagosDelDiaQuerySerializer(serializers.Serializer):
     """Parametros de GET /api/v1/payments: `date` es opcional (hoy por defecto)."""
 
     date = serializers.DateField(required=False)
+
+
+class ResumenDiarioQuerySerializer(PagosDelDiaQuerySerializer):
+    def validate_date(self, dia: date) -> date:
+        if self.initial_data["date"] != dia.isoformat():
+            raise serializers.ValidationError("Usa el formato YYYY-MM-DD.")
+        if dia == date.max:
+            raise serializers.ValidationError("La fecha debe admitir un día siguiente.")
+        return dia
 
 
 class PagoResumenSerializer(serializers.ModelSerializer):
@@ -74,6 +87,41 @@ class PagoAdminResumenSerializer(PagoResumenSerializer):
     class Meta(PagoResumenSerializer.Meta):
         fields = [*PagoResumenSerializer.Meta.fields, "card_reference", "collected_by"]
         read_only_fields = fields
+
+
+class TransaccionDiariaSerializer(PagoAdminResumenSerializer):
+    paid_at = serializers.DateTimeField(default_timezone=ZONA_HORARIA_BARBERIA)
+    collected_by_name = serializers.SerializerMethodField()
+
+    class Meta(PagoAdminResumenSerializer.Meta):
+        fields = [
+            *PagoAdminResumenSerializer.Meta.fields,
+            "barber_name",
+            "collected_by_name",
+        ]
+        read_only_fields = fields
+
+    def get_collected_by_name(self, pago: Pago) -> str:
+        cobrador = pago.collected_by
+        return nombre_de(cobrador).strip() or cobrador.get_username()
+
+
+class TotalPorMetodoSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    total = serializers.DecimalField(max_digits=None, decimal_places=2)
+
+
+class TotalesDiariosSerializer(serializers.Serializer):
+    total_transactions = serializers.IntegerField()
+    total_amount = serializers.DecimalField(max_digits=None, decimal_places=2)
+    by_method = serializers.DictField(child=TotalPorMetodoSerializer())
+
+
+class ResumenDiarioSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    currency = serializers.CharField()
+    summary = TotalesDiariosSerializer()
+    transactions = TransaccionDiariaSerializer(many=True)
 
 
 class ReciboSerializer(PagoResumenSerializer):

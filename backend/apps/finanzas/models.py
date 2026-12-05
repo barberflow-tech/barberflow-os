@@ -43,6 +43,34 @@ class ContadorRecibo(models.Model):
         return f"{self.barberia}: recibo {self.last_number}"
 
 
+class CierreCaja(models.Model):
+    """Cifras definitivas de un día de caja. PostgreSQL impide editarlas o borrarlas."""
+
+    barberia = models.ForeignKey(
+        "barberias.Barberia", on_delete=models.PROTECT, related_name="cierres_caja"
+    )
+    administrador = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cierres_caja"
+    )
+    dia = models.DateField()
+    cerrado_at = models.DateTimeField()
+    confirmado = models.BooleanField(default=False, editable=False)
+    total_ingresos = models.DecimalField(max_digits=18, decimal_places=2)
+    total_comisiones = models.DecimalField(max_digits=18, decimal_places=0)
+    comisiones_por_barbero = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["barberia", "dia"], name="cierre_unico_por_barberia_dia"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total_ingresos__gte=0, total_comisiones__gte=0),
+                name="cierre_totales_no_negativos",
+            ),
+        ]
+
+
 class Pago(models.Model):
     """Cobro de una cita completada: una cita tiene como maximo un pago."""
 
@@ -52,6 +80,13 @@ class Pago(models.Model):
 
     barberia = models.ForeignKey(
         "barberias.Barberia", on_delete=models.PROTECT, related_name="pagos"
+    )
+    cierre = models.ForeignKey(
+        CierreCaja,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="pagos",
     )
     appointment = models.OneToOneField(
         "citas.Cita", on_delete=models.PROTECT, related_name="payment"
@@ -110,9 +145,8 @@ class Pago(models.Model):
 
 
 class EstadoComision(models.TextChoices):
-    """Estado de una comision. HU-15 agregara el de liquidada."""
-
     PENDING = "PENDING", "Pendiente"
+    SETTLED = "SETTLED", "Liquidada"
 
 
 class Comision(models.Model):
@@ -126,6 +160,13 @@ class Comision(models.Model):
 
     payment = models.OneToOneField(
         Pago, on_delete=models.PROTECT, related_name="commission"
+    )
+    cierre = models.ForeignKey(
+        CierreCaja,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="comisiones",
     )
     barber = models.ForeignKey(
         "barberos.Barbero", on_delete=models.PROTECT, related_name="comisiones"
@@ -170,8 +211,9 @@ class Comision(models.Model):
                 name="comision_monto_no_negativo",
             ),
             models.CheckConstraint(
-                condition=models.Q(status__in=EstadoComision.values),
-                name="comision_estado_valido",
+                condition=models.Q(status=EstadoComision.PENDING, cierre__isnull=True)
+                | models.Q(status=EstadoComision.SETTLED, cierre__isnull=False),
+                name="comision_estado_acorde_al_cierre",
             ),
             # Respaldo de la formula: ROUND de PostgreSQL redondea la mitad hacia
             # arriba con valores positivos, igual que `calcular_monto_comision`.

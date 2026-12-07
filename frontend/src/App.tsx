@@ -12,6 +12,7 @@ import BienvenidaPage from '@/pages/BienvenidaPage'
 import CajaPage from '@/pages/CajaPage'
 import DevCalendarioPage from '@/pages/DevCalendarioPage'
 import InicioPage from '@/pages/InicioPage'
+import InventarioAdminPage from '@/pages/InventarioAdminPage'
 import LoginPage from '@/pages/LoginPage'
 import NoAutorizadoPage from '@/pages/NoAutorizadoPage'
 import NominaAdminPage from '@/pages/NominaAdminPage'
@@ -56,6 +57,7 @@ export function App() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/caja" element={<CajaPage />} />
           <Route path="/admin/nomina" element={<NominaAdminPage />} />
+          <Route path="/admin/inventario" element={<InventarioAdminPage />} />
           <Route path="/admin/puntajes" element={<PuntajesAdminPage />} />
           <Route path="/admin/servicios" element={<ServicesManager />} />
           <Route path="/admin/barberos" element={<BarberosManager />} />

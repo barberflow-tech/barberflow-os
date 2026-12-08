@@ -95,6 +95,20 @@ CASOS = [
     # Pagos (HU-11): cobrar y las listas de caja son del administrador (el cuerpo
     # vacio da 400 al admin: solo se verifica la autorizacion). Mis recibos lo ve
     # cada usuario "como cliente"; el recibo, el admin o el cliente dueño.
+    # Ficha del cliente (SCRUM-117): barbero y admin; con un id inexistente
+    # responden 404, y aqui solo se verifica la autorizacion.
+    (
+        "get",
+        "/api/v1/barbers/me/clients/999999/history",
+        None,
+        por_rol(401, 403, 404, 404),
+    ),
+    (
+        "post",
+        "/api/v1/barbers/me/clients/999999/notes",
+        {"text": "nota"},
+        por_rol(401, 403, 404, 404),
+    ),
     ("get", "/api/v1/payroll", None, por_rol(401, 403, 403, 200)),
     (
         "get",
@@ -257,6 +271,8 @@ RUTAS_REVISADAS = {
     "citas:historial",
     "citas:agenda-barbero",
     "citas:completar-barbero",
+    "citas:historial-cliente",
+    "citas:notas-cliente",
     "citas:disponibilidad",
     "citas:bloqueos",
     "citas:bloqueo-detalle",

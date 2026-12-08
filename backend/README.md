@@ -237,3 +237,20 @@ referencias y la liquidación se guardan en una sola transacción.
 La migración conserva los pagos y comisiones previos como movimientos sin
 cierre. Una vez que existan cierres confirmados, volver al esquema anterior
 requeriría una estrategia explícita de conservación del historial financiero.
+
+## Ficha del cliente (HU-17, SCRUM-117)
+
+Requieren JWT de **barbero** o **administrador** de la barberia. El cliente recibe
+403: las notas internas no aparecen en ninguna respuesta de cara a el.
+
+- `GET /api/v1/barbers/me/clients/{client_id}/history` responde `client_id`,
+  `client_name`, `history` (`id`, `date`, `service_name`) y `notes` (`id`, `text`,
+  `created_at`). El historial incluye solo citas completadas o pagadas de la
+  barberia, de la mas reciente a la mas antigua.
+- `POST /api/v1/barbers/me/clients/{client_id}/notes` con `{"text": "..."}`
+  (1 a 500 caracteres) responde 201 con la nota.
+
+El barbero solo accede a clientes con alguna cita asignada a el (no cancelada ni
+en espera de abono); el administrador, a los de su barberia. En otro caso, 404.
+Las notas son de la barberia donde se escribieron. Solo hay ficha para clientes
+con cuenta: `GET /api/v1/appointments/mine` incluye `client_id` (nulo en visitantes).

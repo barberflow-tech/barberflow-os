@@ -6,7 +6,7 @@ from apps.catalogo.models import Servicio
 from apps.pagos.serializers import AbonoSerializer
 from apps.usuarios.models import nombre_de
 
-from .models import BloqueoAgenda, Cita
+from .models import BloqueoAgenda, Cita, NotaCliente
 from .services import (
     ANTICIPACION_MINIMA,
     ANTICIPACION_MINIMA_HORAS,
@@ -282,6 +282,8 @@ class BloqueoAgendaSerializer(serializers.ModelSerializer):
 
 class CitaAgendaBarberoSerializer(serializers.ModelSerializer):
     client = serializers.SerializerMethodField()
+    # Nulo en las citas de visitante: sin cuenta no hay ficha (HU-17).
+    client_id = serializers.IntegerField(read_only=True, allow_null=True)
     phone = serializers.CharField(source="contact_phone", read_only=True)
     service = serializers.CharField(source="service.name", read_only=True)
     can_complete = serializers.SerializerMethodField()
@@ -292,6 +294,7 @@ class CitaAgendaBarberoSerializer(serializers.ModelSerializer):
             "id",
             "start_at",
             "client",
+            "client_id",
             "phone",
             "service",
             "price",
@@ -309,3 +312,24 @@ class CitaAgendaBarberoSerializer(serializers.ModelSerializer):
     def get_can_complete(self, cita: Cita) -> bool:
         ahora = self.context["ahora"]
         return cita.status == Cita.Estado.CONFIRMED and cita.start_at <= ahora
+
+
+class VisitaClienteSerializer(serializers.ModelSerializer):
+    date = serializers.SerializerMethodField()
+    service_name = serializers.CharField(source="service.name", read_only=True)
+
+    class Meta:
+        model = Cita
+        fields = ("id", "date", "service_name")
+
+    def get_date(self, cita: Cita) -> str:
+        return timezone.localdate(cita.start_at, ZONA_HORARIA_BARBERIA).isoformat()
+
+
+class NotaClienteSerializer(serializers.ModelSerializer):
+    """Solo para las rutas de barbero y admin: nunca en respuestas al cliente."""
+
+    class Meta:
+        model = NotaCliente
+        fields = ("id", "text", "created_at")
+        read_only_fields = ("id", "created_at")

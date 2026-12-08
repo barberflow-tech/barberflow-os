@@ -9,6 +9,8 @@ from .views import (
     CrearCitaView,
     DisponibilidadView,
     HistorialCitasView,
+    HistorialClienteView,
+    NotasClienteView,
     ReprogramarCitaView,
 )
 
@@ -48,6 +50,16 @@ urlpatterns = [
         r"^appointments/(?P<cita_id>\d{1,18})/complete/?$",
         CompletarCitaBarberoView.as_view(),
         name="completar-barbero",
+    ),
+    re_path(
+        r"^barbers/me/clients/(?P<cliente_id>\d{1,18})/history/?$",
+        HistorialClienteView.as_view(),
+        name="historial-cliente",
+    ),
+    re_path(
+        r"^barbers/me/clients/(?P<cliente_id>\d{1,18})/notes/?$",
+        NotasClienteView.as_view(),
+        name="notas-cliente",
     ),
     re_path(r"^availability/?$", DisponibilidadView.as_view(), name="disponibilidad"),
 ]

@@ -296,3 +296,34 @@ class RecordatorioCita(models.Model):
     def __str__(self) -> str:
         estado = "enviado" if self.sent_at else "pendiente"
         return f"{self.reminder_type} cita {self.appointment_id} ({estado})"
+
+
+class NotaCliente(models.Model):
+    """Nota interna sobre un cliente (HU-17): la ven barbero y admin, nunca el cliente.
+
+    Es de la barberia donde se escribio: otra barberia no la lee. Ningun
+    serializer de cara al cliente debe incluirla.
+    """
+
+    barberia = models.ForeignKey(
+        "barberias.Barberia", on_delete=models.PROTECT, related_name="notas_cliente"
+    )
+    client = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notas_recibidas",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="notas_escritas",
+    )
+    text = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["barberia", "client"], name="nota_cliente_idx")]
+
+    def __str__(self) -> str:
+        return f"Nota {self.pk} de {self.client}"

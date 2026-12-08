@@ -3,7 +3,12 @@ import logging
 from django.db import DatabaseError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,11 +19,18 @@ from apps.barberos.models import Barbero
 from apps.usuarios.permissions import SoloAdministrador, SoloBarbero
 
 from . import nomina, services
-from .models import EstadoComision, EstadoPago
+from .cierre_caja import (
+    CajaSinMovimientosError,
+    FechaCierreInvalidaError,
+    cerrar_caja,
+)
+from .models import CierreCaja, EstadoComision, EstadoPago
 from .serializers import (
+    CierreCajaSerializer,
     CitaPorCobrarSerializer,
     CrearPagoSerializer,
     DetalleComisionSerializer,
+    FechaCierreSerializer,
     NominaBarberoSerializer,
     PagoAdminResumenSerializer,
     PagoResumenSerializer,
@@ -243,3 +255,41 @@ class MiSaldoBarberoView(APIView):
         )
         datos = {"pending_balance": saldo, "commissions": comisiones}
         return Response(SaldoBarberoSerializer(datos).data)
+
+
+class CierreCajaView(AdministradorDeBarberiaView):
+    """/api/v1/cash-closings: consulta (GET) o confirma (POST) el cierre de un día.
+
+    GET ?date=YYYY-MM-DD responde el cierre o 404 si ese día sigue abierto.
+    POST {"date": "YYYY-MM-DD"} cierra el día y liquida sus comisiones; repetirlo
+    devuelve el mismo cierre. 400 con fecha inválida o futura, y 409
+    (`cash_day_without_payments`) si no hay cobros que cerrar.
+    """
+
+    def get(self, request) -> Response:
+        barberia = self.barberia_administrada(request)
+        consulta = FechaCierreSerializer(data=request.query_params)
+        consulta.is_valid(raise_exception=True)
+        cierre = CierreCaja.objects.filter(
+            barberia=barberia, dia=consulta.validated_data["date"]
+        ).first()
+        if cierre is None:
+            raise NotFound("La caja de ese día no se ha cerrado.")
+        return Response(CierreCajaSerializer(cierre).data)
+
+    def post(self, request) -> Response:
+        self.barberia_administrada(request)
+        entrada = FechaCierreSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            cierre = cerrar_caja(
+                administrador=request.user, dia=entrada.validated_data["date"]
+            )
+        except FechaCierreInvalidaError as exc:
+            raise ValidationError({"date": [str(exc)]}) from exc
+        except CajaSinMovimientosError as exc:
+            return Response(
+                {"detail": str(exc), "code": "cash_day_without_payments"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(CierreCajaSerializer(cierre).data)

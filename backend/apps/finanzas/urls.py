@@ -1,6 +1,7 @@
 from django.urls import re_path
 
 from .views import (
+    CierreCajaView,
     ComisionesBarberoView,
     FinanzasView,
     MiSaldoBarberoView,
@@ -37,6 +38,7 @@ urlpatterns = [
     re_path(
         r"^payments/pending/?$", PagosPendientesView.as_view(), name="pagos-pendientes"
     ),
+    re_path(r"^cash-closings/?$", CierreCajaView.as_view(), name="cierre-caja"),
     re_path(r"^payments/mine/?$", MisPagosView.as_view(), name="pagos-mios"),
     # \d{1,18} cabe en un BigAutoField: un ID mayor es 404 en la ruta.
     re_path(

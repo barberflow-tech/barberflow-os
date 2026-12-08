@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminShell } from '@/components/admin/AdminShell'
+import { CierreDelDia } from '@/components/caja/CierreDelDia'
 import { formatearPrecio } from '@/components/booking/wizard/formato'
 import {
   cobrarCita,
@@ -410,6 +411,16 @@ function Historial() {
             </div>
           ))}
         </dl>
+      )}
+
+      {listo && pagos.length > 0 && (
+        <CierreDelDia
+          key={fecha}
+          fecha={fecha}
+          esHoy={fecha === hoy()}
+          cobros={resumen.cantidad}
+          total={resumen.total}
+        />
       )}
 
       {cargando && <p role="status">Cargando historial…</p>}

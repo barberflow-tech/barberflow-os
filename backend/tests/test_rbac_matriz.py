@@ -120,6 +120,15 @@ CASOS = [
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/daily-summary", None, por_rol(401, 403, 403, 200)),
+    # Cierre de caja (SCRUM-110): solo el administrador. Con un dia sin cierre
+    # responde 404 y con cuerpo vacio 400: solo se verifica la autorizacion.
+    (
+        "get",
+        "/api/v1/cash-closings?date=2000-01-01",
+        None,
+        por_rol(401, 403, 403, 404),
+    ),
+    ("post", "/api/v1/cash-closings", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/mine", None, por_rol(401, 200, 200, 200)),
     (
@@ -284,6 +293,7 @@ RUTAS_REVISADAS = {
     "finanzas:mi-saldo-barbero",
     "finanzas:pagos",
     "finanzas:resumen-diario",
+    "finanzas:cierre-caja",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",

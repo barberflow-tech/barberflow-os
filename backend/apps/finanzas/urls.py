@@ -9,6 +9,7 @@ from .views import (
     PagosPendientesView,
     PagosView,
     ReciboView,
+    ResumenDiarioView,
 )
 
 app_name = "finanzas"
@@ -28,6 +29,11 @@ urlpatterns = [
     # POST con barra final: APPEND_SLASH no puede redirigir un POST sin perder
     # el cuerpo, asi que la barra es opcional (igual que /appointments).
     re_path(r"^payments/?$", PagosView.as_view(), name="pagos"),
+    re_path(
+        r"^payments/daily-summary/?$",
+        ResumenDiarioView.as_view(),
+        name="resumen-diario",
+    ),
     re_path(
         r"^payments/pending/?$", PagosPendientesView.as_view(), name="pagos-pendientes"
     ),

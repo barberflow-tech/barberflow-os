@@ -75,6 +75,7 @@ function simularApi({
   vi.mocked(fetch).mockImplementation((url, init) => {
     const direccion = String(url)
     if (direccion.includes('/payments/pending')) return resolver(pendientes)
+    if (direccion.includes('/cash-closings')) return resolver(json(404, {}))
     if (init?.method === 'POST') return resolver(cobro)
     return resolver(pagos)
   })

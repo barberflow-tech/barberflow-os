@@ -186,6 +186,18 @@ se calcula al consultar, así que una calificación nueva ya cuenta en la lectur
 - **Anonimato:** cada calificación reciente muestra solo `stars`, `comment` y `date`
   (el día). Ninguna lectura incluye al cliente, la cita, el servicio ni la hora.
 
+## Ruta del cierre de caja (HU-15, SCRUM-110)
+
+`/api/v1/cash-closings` (solo administrador) expone el servicio de cierre de SCRUM-109:
+
+- `GET ?date=YYYY-MM-DD`: el cierre de ese día, o 404 si sigue abierto.
+- `POST {"date": "YYYY-MM-DD"}`: cierra el día; repetirlo devuelve el mismo
+  cierre. 400 con fecha inválida o futura y 409 `cash_day_without_payments`.
+
+Responde `id`, `date`, `closed_at`, `closed_by_name`, `barbershop_name`,
+`total_income`, `total_transactions`, `total_commissions` y
+`commissions_by_barber`.
+
 ## Cierre de caja (HU-15, SCRUM-109)
 
 La capa de confirmación puede llamar a

@@ -20,7 +20,14 @@ from apps.pagos.models import Abono, EstadoAbono
 from apps.usuarios.models import Rol, nombre_de, rol_de
 
 from .comisiones import calcular_monto_comision
-from .models import Comision, ContadorRecibo, EstadoComision, EstadoPago, Pago
+from .models import (
+    CierreCaja,
+    Comision,
+    ContadorRecibo,
+    EstadoComision,
+    EstadoPago,
+    Pago,
+)
 
 LONGITUD_NOMBRE = 150
 
@@ -43,6 +50,15 @@ class CitaNoCobrableError(FinanzasError):
 
 class PagoYaRegistradoError(FinanzasError):
     """La cita ya fue cobrada: no se crea un segundo pago ni otro recibo."""
+
+
+class JornadaCerradaError(FinanzasError):
+    """El día del cobro ya fue cerrado."""
+
+
+def bloquear_barberia_financiera(barberia: Barberia) -> None:
+    """Serializa cobros y cierres, incluso antes del primer cobro del negocio."""
+    Barberia.objects.select_for_update(no_key=True).only("pk").get(pk=barberia.pk)
 
 
 class ReciboNoEncontradoError(FinanzasError):
@@ -208,15 +224,21 @@ def registrar_pago(
     ese `save()` recalcula SmartGuard, asi que lo que puede fallar va antes. El
     barbero ya viene cargado con la cita; no se bloquea su fila.
 
-    Orden de bloqueos: cita -> contador. Solo este caso de uso toma el contador y
-    siempre despues de la cita, asi que no puede formarse un ciclo de espera.
+    Orden de bloqueos: cita, barbería y contador. El cierre comparte el bloqueo
+    de barbería y no bloquea citas.
     `ahora` lo inyectan las pruebas para fijar la fecha del pago.
     """
-    momento = ahora or timezone.now()
     try:
         with transaction.atomic():
             cita = _bloquear_cita_de_barberia(cita_id, barberia)
             validar_cita_cobrable(cita)
+            bloquear_barberia_financiera(barberia)
+            momento = ahora or timezone.now()
+            dia = timezone.localdate(momento, ZONA_HORARIA_BARBERIA)
+            if CierreCaja.objects.filter(barberia=barberia, dia=dia).exists():
+                raise JornadaCerradaError(
+                    "La caja ya está cerrada para el día del cobro."
+                )
             pago = _crear_pago(
                 cita=cita,
                 administrador=administrador,

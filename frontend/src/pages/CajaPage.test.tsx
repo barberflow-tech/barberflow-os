@@ -31,6 +31,29 @@ const PAGO = {
   amount: '30000.00',
   card_reference: '',
   collected_by: 1,
+  collected_by_name: 'Andrea Caja',
+}
+
+/** Respuesta de /payments/daily-summary (SCRUM-101) para los cobros dados. */
+function resumen(transactions: (typeof PAGO)[]) {
+  const sumar = (lista: (typeof PAGO)[]) => ({
+    count: lista.length,
+    total: lista.reduce((total, p) => total + Number(p.amount), 0).toFixed(2),
+  })
+  const todos = sumar(transactions)
+  return {
+    date: '2026-12-01',
+    currency: 'COP',
+    summary: {
+      total_transactions: todos.count,
+      total_amount: todos.total,
+      by_method: {
+        CASH: sumar(transactions.filter((p) => p.method === 'CASH')),
+        CARD: sumar(transactions.filter((p) => p.method === 'CARD')),
+      },
+    },
+    transactions,
+  }
 }
 
 const json = (status: number, cuerpo: unknown) =>
@@ -45,7 +68,7 @@ type Respuestas = {
 function simularApi({
   pendientes = json(200, [CITA, OTRA_CITA]),
   cobro = json(201, PAGO),
-  pagos = json(200, [PAGO]),
+  pagos = json(200, resumen([PAGO])),
 }: Respuestas = {}) {
   const resolver = (r: Response | (() => Response)) =>
     Promise.resolve(typeof r === 'function' ? r() : r.clone())
@@ -255,19 +278,23 @@ describe('CajaPage (SCRUM-77)', () => {
 
   it('Dado el historial, Cuando abre la pestaña, Entonces ve los cobros del día con código, método, monto, total y enlace al recibo', async () => {
     simularApi({
-      pagos: json(200, [
-        PAGO,
-        {
-          ...PAGO,
-          id: 8,
-          appointment: 13,
-          receipt_code: 'R-000008',
-          method: 'CARD',
-          method_label: 'Tarjeta',
-          amount: '45000.00',
-          card_reference: 'AUT-1',
-        },
-      ]),
+      pagos: json(
+        200,
+        resumen([
+          PAGO,
+          {
+            ...PAGO,
+            id: 8,
+            appointment: 13,
+            receipt_code: 'R-000008',
+            method: 'CARD',
+            method_label: 'Tarjeta',
+            amount: '45000.00',
+            card_reference: 'AUT-1',
+            collected_by_name: 'Marta Ruiz',
+          },
+        ]),
+      ),
     })
     abrir()
 
@@ -280,13 +307,21 @@ describe('CajaPage (SCRUM-77)', () => {
     expect(items[0]).toHaveTextContent('Efectivo')
     expect(items[1]).toHaveTextContent('Tarjeta')
     expect(items[1]).toHaveTextContent('AUT-1')
+    expect(items[0]).toHaveTextContent('Corte clásico')
+    expect(items[0]).toHaveTextContent('Cobró Andrea Caja')
+    expect(items[1]).toHaveTextContent('Cobró Marta Ruiz')
+    const totales = screen.getByRole('group', { name: 'Totales por método' })
+    expect(totales).toHaveTextContent(/Efectivo.*1 cobro.*30\.000/)
+    expect(totales).toHaveTextContent(/Tarjeta.*1 cobro.*45\.000/)
     expect(within(items[0]).getByRole('link', { name: 'Ver recibo' })).toHaveAttribute(
       'href',
       '/recibo/7',
     )
     expect(screen.getByTestId('historial-total')).toHaveTextContent('75.000')
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/v1\/payments\?date=\d{4}-\d{2}-\d{2}$/),
+      expect.stringMatching(
+        /\/api\/v1\/payments\/daily-summary\?date=\d{4}-\d{2}-\d{2}$/,
+      ),
       expect.anything(),
     )
   })
@@ -302,17 +337,36 @@ describe('CajaPage (SCRUM-77)', () => {
     })
 
     expect(fetch).toHaveBeenLastCalledWith(
-      expect.stringContaining('/api/v1/payments?date=2026-11-30'),
+      expect.stringContaining('/api/v1/payments/daily-summary?date=2026-11-30'),
       expect.anything(),
     )
   })
 
   it('Dado un día sin cobros, Cuando abre el historial, Entonces lo dice', async () => {
-    simularApi({ pagos: json(200, []) })
+    simularApi({ pagos: json(200, resumen([])) })
     abrir()
 
     await userEvent.click(screen.getByRole('tab', { name: 'Historial' }))
 
     expect(await screen.findByText('No hay cobros en esta fecha.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('group', { name: 'Totales por método' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('Dado un fallo al consultar el historial, Cuando reintenta, Entonces muestra los cobros', async () => {
+    simularApi({ pagos: json(500, {}) })
+    abrir()
+    await userEvent.click(screen.getByRole('tab', { name: 'Historial' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo cargar el historial de cobros.',
+    )
+
+    simularApi()
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(
+      await screen.findByRole('list', { name: 'Cobros del día' }),
+    ).toBeInTheDocument()
   })
 })

@@ -22,6 +22,7 @@ export interface DatoBarberoProductivo {
 }
 
 export interface ResumenDashboard30Dias {
+  disponible: boolean
   periodoDias: number
   serviciosMasVendidos: DatoServicioVendido[]
   ingresosPorMes: DatoIngresoMes[]
@@ -66,6 +67,7 @@ export async function obtenerDashboard30Dias(): Promise<ResumenDashboard30Dias> 
 
   if (respuesta.status === 404) {
     return {
+      disponible: false,
       periodoDias: 30,
       serviciosMasVendidos: [],
       ingresosPorMes: [],
@@ -134,6 +136,7 @@ export async function obtenerDashboard30Dias(): Promise<ResumenDashboard30Dias> 
     : (productividadBarberos[0] ?? null)
 
   return {
+    disponible: true,
     periodoDias: Number(raw.period_days ?? 30),
     serviciosMasVendidos,
     ingresosPorMes,

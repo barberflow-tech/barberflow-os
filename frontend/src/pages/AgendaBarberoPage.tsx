@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter'
 import '@fontsource/barlow-condensed/700.css'
 import { useEffect, useRef, useState } from 'react'
+import { ModalFichaCliente } from '@/components/agenda/ModalFichaCliente'
 import { PestanasBarbero } from '@/components/barbero/PestanasBarbero'
 import { completarCita, listarAgenda, type CitaAgenda } from '@/lib/agendaBarberoApi'
 import { useAuthStore } from '@/stores/useAuthStore'
@@ -12,12 +13,18 @@ const fecha = new Intl.DateTimeFormat('es-CO', {
 })
 const precio = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' })
 
+interface ClienteSeleccionado {
+  id: string | number
+  nombre: string
+}
+
 export function AgendaBarberoPage() {
   const [citas, setCitas] = useState<CitaAgenda[]>([])
   const [intento, setIntento] = useState(0)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState<number | null>(null)
+  const [clienteFicha, setClienteFicha] = useState<ClienteSeleccionado | null>(null)
   const enviando = useRef(false)
   const logout = useAuthStore((state) => state.logout)
 
@@ -122,28 +129,52 @@ export function AgendaBarberoPage() {
                       <span>{cita.service}</span> · {precio.format(Number(cita.price))}
                     </p>
                   </div>
-                  {cita.can_complete ? (
-                    <button
-                      type="button"
-                      disabled={guardando !== null}
-                      onClick={() => void completar(cita.id)}
-                      className="rounded-full bg-[#C51F32] px-4 py-2 font-semibold text-white disabled:opacity-50"
-                    >
-                      {guardando === cita.id ? 'Completando…' : 'Completar cita'}
-                    </button>
-                  ) : (
-                    <p>
-                      {cita.status === 'PENDING'
-                        ? 'Pendiente de confirmación'
-                        : 'Confirmada'}
-                    </p>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {cita.client_id != null && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setClienteFicha({
+                            id: cita.client_id!,
+                            nombre: cita.client,
+                          })
+                        }
+                        className="rounded-full border border-current px-4 py-2 text-sm font-semibold"
+                      >
+                        Ver ficha
+                      </button>
+                    )}
+                    {cita.can_complete ? (
+                      <button
+                        type="button"
+                        disabled={guardando !== null}
+                        onClick={() => void completar(cita.id)}
+                        className="rounded-full bg-[#C51F32] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                      >
+                        {guardando === cita.id ? 'Completando…' : 'Completar cita'}
+                      </button>
+                    ) : (
+                      <p>
+                        {cita.status === 'PENDING'
+                          ? 'Pendiente de confirmación'
+                          : 'Confirmada'}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {clienteFicha && (
+        <ModalFichaCliente
+          clienteId={clienteFicha.id}
+          nombreCliente={clienteFicha.nombre}
+          onCerrar={() => setClienteFicha(null)}
+        />
+      )}
     </main>
   )
 }

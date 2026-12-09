@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { obtenerDashboard30Dias, type ResumenDashboard30Dias } from '@/lib/dashboardApi'
 
 const ESTADO_INICIAL: ResumenDashboard30Dias = {
+  disponible: true,
   periodoDias: 30,
   serviciosMasVendidos: [],
   ingresosPorMes: [],
@@ -85,9 +86,19 @@ export function PanelDashboardAdmin() {
         </div>
       )}
 
+      {!cargando && !error && !datos.disponible && (
+        <div
+          role="status"
+          className="rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          El dashboard analítico aún no está disponible. Se activará en cuanto el
+          servicio de reportes esté listo.
+        </div>
+      )}
+
       {cargando ? (
         <p>Cargando gráficos de los últimos 30 días...</p>
-      ) : (
+      ) : !datos.disponible ? null : (
         <div className="grid gap-6 md:grid-cols-3">
           {/* 1. Servicios más vendidos */}
           <article className="space-y-3 rounded border p-4">
@@ -99,7 +110,7 @@ export function PanelDashboardAdmin() {
             >
               {datos.serviciosMasVendidos.length === 0 ? (
                 <p className="text-sm text-neutral-500">
-                  Sin ventas registradas en los últimos 30 días.
+                  Sin datos registrados en los últimos 30 días.
                 </p>
               ) : (
                 datos.serviciosMasVendidos.map((item) => {

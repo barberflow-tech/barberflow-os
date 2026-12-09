@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminShell } from '@/components/admin/AdminShell'
+import { CierreDelDia } from '@/components/caja/CierreDelDia'
 import { formatearPrecio } from '@/components/booking/wizard/formato'
 import {
   cobrarCita,
   CajaError,
-  listarPagos,
   listarPorCobrar,
+  resumirPagos,
   type CitaPorCobrar,
   type MetodoPago,
   type PagoRegistrado,
+  type ResumenDelDia,
 } from '@/lib/cajaApi'
 
 const hora = new Intl.DateTimeFormat('es-CO', {
@@ -336,18 +338,22 @@ function PorCobrar() {
   )
 }
 
+function contarCobros(cantidad: number): string {
+  return `${cantidad} ${cantidad === 1 ? 'cobro' : 'cobros'}`
+}
+
 function Historial() {
   const [fecha, setFecha] = useState(hoy)
-  const [pagos, setPagos] = useState<PagoRegistrado[]>([])
+  const [resumen, setResumen] = useState<ResumenDelDia | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [intento, setIntento] = useState(0)
 
   useEffect(() => {
     const controlador = new AbortController()
-    listarPagos(fecha, controlador.signal)
-      .then((lista) => {
-        if (!controlador.signal.aborted) setPagos(lista)
+    resumirPagos(fecha, controlador.signal)
+      .then((datos) => {
+        if (!controlador.signal.aborted) setResumen(datos)
       })
       .catch((fallo: unknown) => {
         if (!controlador.signal.aborted)
@@ -367,24 +373,55 @@ function Historial() {
     setFecha(nuevaFecha)
   }
 
-  const total = pagos.reduce((suma, pago) => suma + pago.monto, 0)
+  const listo = !cargando && !error && resumen !== null
+  const pagos = resumen?.cobros ?? []
 
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-4">
-        {!cargando && !error && pagos.length > 0 && (
+        {listo && pagos.length > 0 && (
           <p className="text-sm text-app-fg/60">
-            {pagos.length} {pagos.length === 1 ? 'cobro' : 'cobros'} · total del día
+            {contarCobros(resumen.cantidad)} · total del día
             <span
               data-testid="historial-total"
               className="block font-['Playfair_Display',serif] text-3xl text-app-fg tabular-nums"
             >
-              {formatearPrecio(total)}
+              {formatearPrecio(resumen.total)}
             </span>
           </p>
         )}
         <FiltroFecha etiqueta="Fecha" valor={fecha} max={hoy()} onChange={consultar} />
       </div>
+
+      {listo && pagos.length > 0 && (
+        <dl
+          role="group"
+          aria-label="Totales por método"
+          className="mb-5 grid gap-3 sm:grid-cols-2"
+        >
+          {resumen.porMetodo.map(({ metodo, cantidad, total }) => (
+            <div key={metodo} className={tarjeta}>
+              <dt className="text-sm text-app-fg/60">
+                {METODOS.find(({ valor }) => valor === metodo)?.etiqueta ?? metodo} ·{' '}
+                {contarCobros(cantidad)}
+              </dt>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatearPrecio(total)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {listo && pagos.length > 0 && (
+        <CierreDelDia
+          key={fecha}
+          fecha={fecha}
+          esHoy={fecha === hoy()}
+          cobros={resumen.cantidad}
+          total={resumen.total}
+        />
+      )}
 
       {cargando && <p role="status">Cargando historial…</p>}
       {error && (
@@ -405,10 +442,10 @@ function Historial() {
           </button>
         </div>
       )}
-      {!cargando && !error && pagos.length === 0 && (
+      {listo && pagos.length === 0 && (
         <p className="text-app-fg/60">No hay cobros en esta fecha.</p>
       )}
-      {!cargando && !error && pagos.length > 0 && (
+      {listo && pagos.length > 0 && (
         <ul className="grid gap-3" aria-label="Cobros del día">
           {pagos.map((pago) => (
             <li
@@ -427,6 +464,7 @@ function Historial() {
                   · {pago.metodo}
                   {pago.referencia && ` · ref. ${pago.referencia}`}
                 </p>
+                <p className="text-sm text-app-fg/60">Cobró {pago.cobradoPor}</p>
               </div>
               <div className="flex items-center gap-4">
                 <span className="font-semibold tabular-nums">

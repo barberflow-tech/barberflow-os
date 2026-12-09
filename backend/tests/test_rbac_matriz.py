@@ -95,6 +95,20 @@ CASOS = [
     # Pagos (HU-11): cobrar y las listas de caja son del administrador (el cuerpo
     # vacio da 400 al admin: solo se verifica la autorizacion). Mis recibos lo ve
     # cada usuario "como cliente"; el recibo, el admin o el cliente dueño.
+    # Ficha del cliente (SCRUM-117): barbero y admin; con un id inexistente
+    # responden 404, y aqui solo se verifica la autorizacion.
+    (
+        "get",
+        "/api/v1/barbers/me/clients/999999/history",
+        None,
+        por_rol(401, 403, 404, 404),
+    ),
+    (
+        "post",
+        "/api/v1/barbers/me/clients/999999/notes",
+        {"text": "nota"},
+        por_rol(401, 403, 404, 404),
+    ),
     ("get", "/api/v1/payroll", None, por_rol(401, 403, 403, 200)),
     (
         "get",
@@ -105,6 +119,16 @@ CASOS = [
     ("get", "/api/v1/barbers/me/balance", None, por_rol(401, 403, 200, 403)),
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
+    ("get", "/api/v1/payments/daily-summary", None, por_rol(401, 403, 403, 200)),
+    # Cierre de caja (SCRUM-110): solo el administrador. Con un dia sin cierre
+    # responde 404 y con cuerpo vacio 400: solo se verifica la autorizacion.
+    (
+        "get",
+        "/api/v1/cash-closings?date=2000-01-01",
+        None,
+        por_rol(401, 403, 403, 404),
+    ),
+    ("post", "/api/v1/cash-closings", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments/pending", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/mine", None, por_rol(401, 200, 200, 200)),
     (
@@ -247,6 +271,8 @@ RUTAS_REVISADAS = {
     "citas:historial",
     "citas:agenda-barbero",
     "citas:completar-barbero",
+    "citas:historial-cliente",
+    "citas:notas-cliente",
     "citas:disponibilidad",
     "citas:bloqueos",
     "citas:bloqueo-detalle",
@@ -266,6 +292,8 @@ RUTAS_REVISADAS = {
     "finanzas:comisiones-barbero",
     "finanzas:mi-saldo-barbero",
     "finanzas:pagos",
+    "finanzas:resumen-diario",
+    "finanzas:cierre-caja",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",

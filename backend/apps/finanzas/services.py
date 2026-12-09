@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet, Sum
+from django.db.models import Count, QuerySet, Sum, Window
 from django.utils import timezone
 
 from apps.barberias.models import Barberia, barberia_de
@@ -20,7 +20,14 @@ from apps.pagos.models import Abono, EstadoAbono
 from apps.usuarios.models import Rol, nombre_de, rol_de
 
 from .comisiones import calcular_monto_comision
-from .models import Comision, ContadorRecibo, EstadoComision, EstadoPago, Pago
+from .models import (
+    CierreCaja,
+    Comision,
+    ContadorRecibo,
+    EstadoComision,
+    EstadoPago,
+    Pago,
+)
 
 LONGITUD_NOMBRE = 150
 
@@ -43,6 +50,15 @@ class CitaNoCobrableError(FinanzasError):
 
 class PagoYaRegistradoError(FinanzasError):
     """La cita ya fue cobrada: no se crea un segundo pago ni otro recibo."""
+
+
+class JornadaCerradaError(FinanzasError):
+    """El día del cobro ya fue cerrado."""
+
+
+def bloquear_barberia_financiera(barberia: Barberia) -> None:
+    """Serializa cobros y cierres, incluso antes del primer cobro del negocio."""
+    Barberia.objects.select_for_update(no_key=True).only("pk").get(pk=barberia.pk)
 
 
 class ReciboNoEncontradoError(FinanzasError):
@@ -208,15 +224,21 @@ def registrar_pago(
     ese `save()` recalcula SmartGuard, asi que lo que puede fallar va antes. El
     barbero ya viene cargado con la cita; no se bloquea su fila.
 
-    Orden de bloqueos: cita -> contador. Solo este caso de uso toma el contador y
-    siempre despues de la cita, asi que no puede formarse un ciclo de espera.
+    Orden de bloqueos: cita, barbería y contador. El cierre comparte el bloqueo
+    de barbería y no bloquea citas.
     `ahora` lo inyectan las pruebas para fijar la fecha del pago.
     """
-    momento = ahora or timezone.now()
     try:
         with transaction.atomic():
             cita = _bloquear_cita_de_barberia(cita_id, barberia)
             validar_cita_cobrable(cita)
+            bloquear_barberia_financiera(barberia)
+            momento = ahora or timezone.now()
+            dia = timezone.localdate(momento, ZONA_HORARIA_BARBERIA)
+            if CierreCaja.objects.filter(barberia=barberia, dia=dia).exists():
+                raise JornadaCerradaError(
+                    "La caja ya está cerrada para el día del cobro."
+                )
             pago = _crear_pago(
                 cita=cita,
                 administrador=administrador,
@@ -284,6 +306,39 @@ def listar_pagos_del_dia(barberia: Barberia, dia: date | None = None) -> QuerySe
         dia or timezone.localdate(timezone=ZONA_HORARIA_BARBERIA)
     )
     return Pago.objects.filter(barberia=barberia, paid_at__gte=inicio, paid_at__lt=fin)
+
+
+def resumir_pagos_del_dia(barberia: Barberia, dia: date | None = None):
+    """Detalle y totales en la misma consulta, aun si se registran cobros en paralelo."""
+    dia = dia or timezone.localdate(timezone=ZONA_HORARIA_BARBERIA)
+    pagos = list(
+        listar_pagos_del_dia(barberia, dia)
+        .select_related("collected_by__perfil")
+        .annotate(
+            total_del_dia=Window(Sum("amount")),
+            cantidad_del_dia=Window(Count("pk")),
+            total_del_metodo=Window(Sum("amount"), partition_by="method"),
+            cantidad_del_metodo=Window(Count("pk"), partition_by="method"),
+        )
+    )
+    por_metodo = {
+        metodo: {"count": 0, "total": Decimal("0")} for metodo in Pago.Metodo.values
+    }
+    for pago in pagos:
+        por_metodo[pago.method] = {
+            "count": pago.cantidad_del_metodo,
+            "total": pago.total_del_metodo,
+        }
+    return {
+        "date": dia,
+        "currency": "COP",
+        "summary": {
+            "total_transactions": pagos[0].cantidad_del_dia if pagos else 0,
+            "total_amount": pagos[0].total_del_dia if pagos else Decimal("0"),
+            "by_method": por_metodo,
+        },
+        "transactions": pagos,
+    }
 
 
 def listar_mis_pagos(usuario: AbstractBaseUser) -> QuerySet[Pago]:

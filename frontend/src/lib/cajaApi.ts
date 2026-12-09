@@ -138,18 +138,58 @@ function aPago(pago: PagoRespuesta): PagoRegistrado {
   }
 }
 
-export async function listarPagos(
+export interface CobroDelDia extends PagoRegistrado {
+  cobradoPor: string
+}
+
+export interface TotalPorMetodo {
+  metodo: string
+  cantidad: number
+  total: number
+}
+
+export interface ResumenDelDia {
+  cantidad: number
+  total: number
+  porMetodo: TotalPorMetodo[]
+  cobros: CobroDelDia[]
+}
+
+interface ResumenRespuesta {
+  summary: {
+    total_transactions: number
+    total_amount: string
+    by_method: Record<string, { count: number; total: string }>
+  }
+  transactions: (PagoRespuesta & { collected_by_name: string })[]
+}
+
+/** Cobros de un día con sus totales, calculados por el backend (SCRUM-101). */
+export async function resumirPagos(
   fecha: string,
   signal?: AbortSignal,
-): Promise<PagoRegistrado[]> {
+): Promise<ResumenDelDia> {
   const respuesta = await solicitar(
-    `${PAGOS}?date=${encodeURIComponent(fecha)}`,
+    `${PAGOS}/daily-summary?date=${encodeURIComponent(fecha)}`,
     {},
     signal,
   )
   if (!respuesta.ok)
     throw await errorDe(respuesta, 'No se pudo cargar el historial de cobros.')
-  return ((await respuesta.json()) as PagoRespuesta[]).map(aPago)
+  const { summary, transactions } = (await respuesta.json()) as ResumenRespuesta
+  return {
+    cantidad: summary.total_transactions,
+    total: Number(summary.total_amount),
+    porMetodo: Object.entries(summary.by_method).map(([metodo, datos]) => ({
+      metodo,
+      cantidad: datos.count,
+      total: Number(datos.total),
+    })),
+    cobros: transactions.map((pago) => ({
+      ...aPago(pago),
+      cobradoPor: pago.collected_by_name,
+    })),
+  }
 }
 
 export async function cobrarCita(datos: {

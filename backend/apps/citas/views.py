@@ -21,10 +21,10 @@ from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.pagos.models import EstadoAbono
-from apps.usuarios.models import Rol, rol_de
+from apps.usuarios.models import Rol, nombre_de, rol_de
 from apps.usuarios.permissions import HasRole, SoloBarbero
 
-from . import services
+from . import services, services_ficha
 from .models import BloqueoAgenda, Cita
 from .serializers import (
     BloqueoAgendaSerializer,
@@ -37,7 +37,9 @@ from .serializers import (
     CrearCitaSerializer,
     DisponibilidadQuerySerializer,
     DisponibilidadResponseSerializer,
+    NotaClienteSerializer,
     ReprogramarCitaSerializer,
+    VisitaClienteSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -473,3 +475,50 @@ class CompletarCitaBarberoView(CitasAsignadasView):
         except services.EstadoCitaInvalidoError as exc:
             raise CitaNoModificable(str(exc)) from exc
         return Response({"id": cita.pk, "status": cita.status})
+
+
+class FichaClienteView(APIView):
+    """Base de la ficha del cliente (HU-17): barbero o admin, nunca el cliente."""
+
+    permission_classes = [HasRole(Rol.BARBERO, Rol.ADMIN)]
+
+    def cliente_atendido(self, request, cliente_id: int):
+        barberia = barberia_de(request.user)
+        if barberia is None:
+            raise PermissionDenied("Tu cuenta no pertenece a una barbería activa.")
+        barbero = None
+        if rol_de(request.user) == Rol.BARBERO:
+            barbero = barbero_de(request.user)
+            if barbero is None or barbero.barberia_id != barberia.pk:
+                raise PermissionDenied(
+                    "Tu cuenta no está vinculada a un barbero activo."
+                )
+        try:
+            cliente = services_ficha.obtener_cliente(int(cliente_id), barberia, barbero)
+        except services_ficha.ClienteNoEncontradoError as exc:
+            raise NotFound(str(exc)) from exc
+        return cliente, barberia
+
+
+class HistorialClienteView(FichaClienteView):
+    def get(self, request, cliente_id: int) -> Response:
+        cliente, barberia = self.cliente_atendido(request, cliente_id)
+        visitas = services_ficha.listar_visitas(cliente, barberia)
+        notas = services_ficha.listar_notas(cliente, barberia)
+        return Response(
+            {
+                "client_id": cliente.pk,
+                "client_name": nombre_de(cliente) or cliente.get_username(),
+                "history": VisitaClienteSerializer(visitas, many=True).data,
+                "notes": NotaClienteSerializer(notas, many=True).data,
+            }
+        )
+
+
+class NotasClienteView(FichaClienteView):
+    def post(self, request, cliente_id: int) -> Response:
+        cliente, barberia = self.cliente_atendido(request, cliente_id)
+        nota = NotaClienteSerializer(data=request.data)
+        nota.is_valid(raise_exception=True)
+        nota.save(client=cliente, barberia=barberia, author=request.user)
+        return Response(nota.data, status=status.HTTP_201_CREATED)

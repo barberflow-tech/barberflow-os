@@ -7,6 +7,7 @@ const CITAS = `${API_URL}/api/v1/appointments`
 export interface CitaAgenda {
   id: number
   start_at: string
+  client_id?: number | string | null
   client: string
   phone: string
   service: string

@@ -18,7 +18,9 @@ type Enlace = {
 
 const enlaces: Enlace[] = [
   { to: '/admin', etiqueta: 'Panel', fin: true, roles: ['admin'] },
+  { to: '/admin/dashboard', etiqueta: 'Dashboard', fin: false, roles: ['admin'] },
   { to: '/admin/caja', etiqueta: 'Caja', fin: false, roles: ['admin'] },
+  { to: '/admin/inventario', etiqueta: 'Inventario', fin: false, roles: ['admin'] },
   { to: '/admin/nomina', etiqueta: 'Nómina', fin: false, roles: ['admin'] },
   { to: '/admin/horarios', etiqueta: 'Horarios', fin: false, roles: ['admin'] },
   { to: '/admin/puntajes', etiqueta: 'Puntajes', fin: false, roles: ['admin'] },
@@ -54,7 +56,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
 
-          <nav aria-label="Secciones del panel" className="flex items-center gap-1">
+          <nav
+            aria-label="Secciones del panel"
+            className="flex flex-wrap items-center gap-1"
+          >
             {enlacesPermitidos.map(({ to, etiqueta, fin }) => (
               <NavLink
                 key={to}

@@ -1,7 +1,8 @@
 """Fixtures compartidas de las pruebas de finanzas (HU-11).
 
 Solo agregan fixtures con nombre propio (`escenario_cobro`, `otra_barberia`,
-`api_de`): no cambian ni reemplazan ninguno de los fixtures de otras pruebas.
+`api_de`, `escenario_inventario`...): no cambian ni reemplazan ninguno de los
+fixtures de otras pruebas.
 """
 
 from datetime import datetime, time, timedelta
@@ -21,6 +22,9 @@ from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
 from apps.citas.models import Cita
 from apps.citas.services import crear_cita
+from apps.finanzas.models import Pago
+from apps.finanzas.services import registrar_pago
+from apps.inventario.models import InsumoServicio, Producto
 from apps.pagos.models import Abono
 
 
@@ -211,6 +215,56 @@ def escenario_calificacion(escenario_cobro, make_user):
     e.con_notas = con_notas
     e.nuevo_cliente = nuevo_cliente
     e.otro_barbero = otro_barbero
+    return e
+
+
+@pytest.fixture
+def escenario_inventario(escenario_cobro):
+    """`escenario_cobro` con inventario (HU-14 / SCRUM-105).
+
+    Agrega el servicio `mascarilla`, que consume 1 `mascarilla_negra` (10 en
+    existencia), y estos ayudantes: `producto(nombre, stock)`,
+    `servicio(nombre)`, `insumo(servicio, producto, cantidad)`,
+    `cita_de(servicio)` (cita completada de ese servicio) y `cobrar(cita)`, que
+    llama al `registrar_pago` real.
+    """
+    e = escenario_cobro
+
+    def producto(nombre="Mascarilla Negra", stock=10):
+        return Producto.objects.create(barberia=e.barberia, name=nombre, stock=stock)
+
+    def servicio(nombre="Mascarilla"):
+        return Servicio.objects.create(
+            barberia=e.barberia,
+            name=nombre,
+            price=Decimal("20000.00"),
+            duration_minutes=30,
+        )
+
+    def insumo(servicio, producto, cantidad=1):
+        return InsumoServicio.objects.create(
+            servicio=servicio, producto=producto, quantity=cantidad
+        )
+
+    def cita_de(servicio):
+        return e.crear_cita(servicio=servicio)
+
+    def cobrar(cita):
+        return registrar_pago(
+            cita_id=cita.pk,
+            barberia=e.barberia,
+            administrador=e.admin,
+            metodo=Pago.Metodo.CASH,
+        )
+
+    e.producto = producto
+    e.servicio_nuevo = servicio
+    e.insumo = insumo
+    e.cita_de = cita_de
+    e.cobrar = cobrar
+    e.mascarilla = servicio()
+    e.mascarilla_negra = producto()
+    insumo(e.mascarilla, e.mascarilla_negra)
     return e
 
 

@@ -65,6 +65,18 @@ CASOS = [
     ),
     ("get", "/api/v1/scores/barbers", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/barbers/me/score", None, por_rol(401, 403, 200, 403)),
+    # Inventario (SCRUM-105): solo el administrador. Con cuerpo vacio o un id
+    # inexistente le responde 400/404: aqui solo se verifica la autorizacion.
+    ("get", "/api/v1/inventory/products", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/inventory/products", {}, por_rol(401, 403, 403, 400)),
+    (
+        "patch",
+        "/api/v1/inventory/products/999999",
+        {"stock": 1},
+        por_rol(401, 403, 403, 404),
+    ),
+    ("get", "/api/v1/inventory/service-supplies", None, por_rol(401, 403, 403, 200)),
+    ("post", "/api/v1/inventory/service-supplies", {}, por_rol(401, 403, 403, 400)),
     ("post", "/api/v1/deposits/webhook", {}, todos(403)),
     # Registro manual del abono (SCRUM-92): solo el administrador; la referencia
     # no existe, asi que a el le responde 404 y solo se verifica la autorizacion.
@@ -302,6 +314,9 @@ RUTAS_REVISADAS = {
     "calificaciones:calificar-cita",
     "calificaciones:puntajes-barberos",
     "calificaciones:mi-reputacion",
+    "inventario:productos",
+    "inventario:producto",
+    "inventario:insumos-servicio",
 }
 
 

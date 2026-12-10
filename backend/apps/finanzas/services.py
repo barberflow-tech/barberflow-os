@@ -16,6 +16,7 @@ from apps.barberias.models import Barberia, barberia_de
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero
 from apps.citas.models import Cita
+from apps.inventario.services import descontar_insumos
 from apps.pagos.models import Abono, EstadoAbono
 from apps.usuarios.models import Rol, nombre_de, rol_de
 
@@ -209,8 +210,8 @@ def registrar_pago(
     """Cobra una cita COMPLETED de forma atomica: crea el pago y la deja PAID (HU-11).
 
     Todo ocurre en una sola `transaction.atomic()`: o se guardan el pago, su
-    numero de recibo, la comision del barbero (HU-12) y el cambio de estado, o
-    no se guarda nada.
+    numero de recibo, la comision del barbero (HU-12), el descuento de insumos
+    (HU-14) y el cambio de estado, o no se guarda nada.
 
     Doble cobro y carreras, en tres capas:
     1. Se bloquea la fila de la cita (FOR UPDATE). Un segundo cobro espera, y al
@@ -224,8 +225,11 @@ def registrar_pago(
     ese `save()` recalcula SmartGuard, asi que lo que puede fallar va antes. El
     barbero ya viene cargado con la cita; no se bloquea su fila.
 
-    Orden de bloqueos: cita, barbería y contador. El cierre comparte el bloqueo
-    de barbería y no bloquea citas.
+    El descuento de insumos tambien va antes de marcar la cita: si no hay
+    existencias descuenta hasta 0 y deja una alerta, sin detener el cobro.
+
+    Orden de bloqueos: cita, barbería, contador y productos (por `pk`). El
+    cierre comparte el bloqueo de barbería y no bloquea citas.
     `ahora` lo inyectan las pruebas para fijar la fecha del pago.
     """
     try:
@@ -247,6 +251,7 @@ def registrar_pago(
                 momento=momento,
             )
             _crear_comision(pago, cita.barber)
+            descontar_insumos(pago, cita.service)
             _marcar_cita_pagada(cita)
             return pago
     except IntegrityError as exc:

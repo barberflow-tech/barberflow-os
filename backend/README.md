@@ -186,6 +186,33 @@ se calcula al consultar, así que una calificación nueva ya cuenta en la lectur
 - **Anonimato:** cada calificación reciente muestra solo `stars`, `comment` y `date`
   (el día). Ninguna lectura incluye al cliente, la cita, el servicio ni la hora.
 
+## Descuento de insumos por servicio (HU-14, SCRUM-105)
+
+`apps/inventario` guarda los productos de la barbería y cuántas unidades consume cada
+servicio. Al cobrar una cita (`POST /api/v1/payments`, HU-11), `registrar_pago`
+descuenta esos insumos dentro de su misma transacción: si el cobro falla, no queda
+ningún descuento.
+
+| Endpoint | Quién | Qué hace |
+| --- | --- | --- |
+| `GET /api/v1/inventory/products` | Administrador | Productos de su barbería: `id`, `name`, `unit`, `stock` |
+| `POST /api/v1/inventory/products` | Administrador | Crea `{"name", "unit": "und", "stock": 0}`; 409 `product_already_exists` |
+| `PATCH /api/v1/inventory/products/{id}` | Administrador | Fija el stock contado: `{"stock": n}` o `{"quantity": n}` |
+| `GET /api/v1/inventory/service-supplies` | Administrador | Qué consume cada servicio |
+| `POST /api/v1/inventory/service-supplies` | Administrador | `{"service_id", "product_id", "quantity" >= 1}`; 409 `supply_already_assigned` |
+
+- **Sin existencias suficientes:** el cobro continúa. Se descuenta lo que haya hasta 0
+  (el stock nunca queda negativo) y se crea una alerta con las unidades que faltaron.
+  La respuesta 201 del cobro las trae en `inventory_alerts`
+  (`product_id`, `product_name`, `missing`); el recibo del cliente no las muestra.
+- **Una sola vez:** un pago descuenta cada producto una sola vez. Lo garantizan el
+  bloqueo de la cita de HU-11 y, como respaldo, la restricción
+  `consumo_unico_por_pago_y_producto` de PostgreSQL.
+- **Trazabilidad:** cada cambio de stock deja un `MovimientoInventario`: `CONSUMPTION`
+  al cobrar (con lo pedido, lo aplicado y el pago) o `ADJUSTMENT` al corregirlo a mano.
+- **Concurrencia:** el cobro bloquea los productos (en orden de `pk`) después de la
+  cita, la barbería y el contador de recibos; el ajuste manual bloquea solo su producto.
+
 ## Ruta del cierre de caja (HU-15, SCRUM-110)
 
 `/api/v1/cash-closings` (solo administrador) expone el servicio de cierre de SCRUM-109:

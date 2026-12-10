@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.barberias.models import barberia_de
 from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
+from apps.inventario.serializers import AlertaInventarioSerializer
 from apps.usuarios.permissions import SoloAdministrador, SoloBarbero
 
 from . import nomina, services
@@ -117,7 +118,8 @@ class PagosView(AdministradorDeBarberiaView):
     """/api/v1/payments: cobra una cita (POST) o lista los cobros del día (GET).
 
     POST body: {"appointment": id, "method": "CASH" | "CARD", "reference": "..."}
-    (la referencia es opcional y solo con tarjeta). Responde 201 con el recibo.
+    (la referencia es opcional y solo con tarjeta). Responde 201 con el recibo y
+    `inventory_alerts`: los insumos sin existencias suficientes (HU-14).
     401 sin sesión, 403 si no es administrador, 404 si la cita no existe o es de
     otra barbería, y 409 si la cita ya está pagada (`payment_already_registered`)
     o no está completada (`appointment_not_payable`).
@@ -164,7 +166,10 @@ class PagosView(AdministradorDeBarberiaView):
             logger.exception("Fallo al registrar el pago")
             raise ErrorAlRegistrarPago() from exc
 
-        return Response(ReciboSerializer(pago).data, status=status.HTTP_201_CREATED)
+        recibo = ReciboSerializer(pago).data
+        alertas = pago.alertas_inventario.select_related("producto")
+        recibo["inventory_alerts"] = AlertaInventarioSerializer(alertas, many=True).data
+        return Response(recibo, status=status.HTTP_201_CREATED)
 
 
 class ResumenDiarioView(AdministradorDeBarberiaView):

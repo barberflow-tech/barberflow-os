@@ -241,6 +241,15 @@ def test_los_hosts_permitidos_se_configuran_por_entorno():
     assert valores["hosts"] == ["api.barberflow.co", "barberflow-api.onrender.com"]
 
 
+def test_en_render_se_admite_su_dominio_publico():
+    codigo, valores = _settings_con_entorno(
+        RENDER_EXTERNAL_HOSTNAME="barberflow-api.onrender.com"
+    )
+
+    assert codigo == 0
+    assert valores["hosts"] == ["barberflow-api.onrender.com"]
+
+
 def test_sin_hosts_configurados_la_lista_queda_vacia():
     # Django solo admite localhost con DEBUG; fuera de DEBUG hay que configurarlos
     codigo, valores = _settings_con_entorno()

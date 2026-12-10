@@ -1,0 +1,57 @@
+# Backend de BarberFlow en Render (Blueprint). Guia paso a paso: DESPLIEGUE.md.
+# Las variables con `sync: false` se escriben en el panel de Render: nunca aqui.
+services:
+  - type: web
+    name: barberflow-api
+    runtime: python
+    plan: free
+    region: virginia
+    branch: develop
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # El plan gratuito no tiene paso previo al despliegue, asi que se migra al arrancar.
+    # Un solo proceso: pandas y scikit-learn no dejan margen para mas en 512 MB.
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /api/v1/services
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: PASARELA_WEBHOOK_TOKEN
+        generateValue: true
+
+      # Base de datos: "Session pooler" de Supabase (Render no usa IPv6).
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: POSTGRES_DB
+        value: postgres
+      - key: PGSSLMODE
+        value: require
+
+      # URL del frontend en Vercel, sin barra al final.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # Vercel y Render son sitios distintos.
+      - key: AUTH_COOKIE_SAMESITE
+        value: "None"
+      - key: AUTH_COOKIE_SECURE
+        value: "True"
+
+      # Fotos del portafolio (Supabase Storage).
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: barber-portfolios

@@ -213,6 +213,29 @@ ningún descuento.
 - **Concurrencia:** el cobro bloquea los productos (en orden de `pk`) después de la
   cita, la barbería y el contador de recibos; el ajuste manual bloquea solo su producto.
 
+## Dashboard analítico (HU-16, SCRUM-113)
+
+`GET /api/v1/analytics/dashboard?days=30` devuelve, solo al administrador y con los
+cobros de su barbería, los ingresos, los servicios más vendidos y la productividad de
+los barberos de los últimos 30 días. Lo consume `frontend/src/lib/dashboardApi.ts`.
+
+- **Fuente:** solo `Pago.amount`, igual que el historial (HU-13) y el cierre (HU-15).
+  Un abono cuenta dentro del pago del checkout; un abono sin cobro o una cita sin
+  cobrar no cuentan. Si el monto del pago cambia de sentido (SCRUM-95), cambian aquí.
+- **Periodo:** desde `ahora − 30 días` hasta `ahora`, con los dos límites incluidos, por
+  `paid_at`. Los meses se cuentan en hora de Bogotá. `days` solo admite 30 (400 si no).
+- **Orden:** servicios por ventas, luego ingresos y luego id; barberos por ingresos,
+  luego servicios y luego id. El barbero más productivo es el de más ingresos.
+- **Agrupación:** por id del servicio y del barbero, con su nombre actual: renombrar o
+  desactivar uno no parte sus cifras.
+- **Respuesta:** `period_days`, `period` (`start`, `end`, `timezone`), `currency`,
+  `total_income`, `monthly_income[]` (`month`, `month_start`, `total`),
+  `top_services[]` (`service_id`, `service_name`, `count`, `total_amount`),
+  `most_productive_barber` y `barbers_productivity[]` (`barber_id`, `barber_name`,
+  `services_count`, `revenue`). Sin cobros: 200 con listas vacías y `null`.
+- **Seguridad:** 401 sin sesión, 403 para cliente, barbero o administrador sin
+  barbería, 405 con otro método. La respuesta lleva `Cache-Control: no-store`.
+
 ## Ruta del cierre de caja (HU-15, SCRUM-110)
 
 `/api/v1/cash-closings` (solo administrador) expone el servicio de cierre de SCRUM-109:

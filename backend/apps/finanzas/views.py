@@ -19,7 +19,7 @@ from apps.barberos.models import Barbero
 from apps.inventario.serializers import AlertaInventarioSerializer
 from apps.usuarios.permissions import SoloAdministrador, SoloBarbero
 
-from . import nomina, services
+from . import metricas, nomina, services
 from .cierre_caja import (
     CajaSinMovimientosError,
     FechaCierreInvalidaError,
@@ -30,6 +30,8 @@ from .serializers import (
     CierreCajaSerializer,
     CitaPorCobrarSerializer,
     CrearPagoSerializer,
+    DashboardAnaliticoSerializer,
+    DashboardQuerySerializer,
     DetalleComisionSerializer,
     FechaCierreSerializer,
     NominaBarberoSerializer,
@@ -183,6 +185,26 @@ class ResumenDiarioView(AdministradorDeBarberiaView):
             barberia, consulta.validated_data.get("date")
         )
         return Response(ResumenDiarioSerializer(resumen).data)
+
+
+class DashboardAnaliticoView(AdministradorDeBarberiaView):
+    """GET /api/v1/analytics/dashboard?days=30: métricas de los últimos 30 días.
+
+    Ingresos, servicios más vendidos y barbero con más ingresos, calculados con
+    los cobros de la barbería del administrador (HU-16). 401 sin sesión, 403 si
+    no es administrador o no tiene barbería y 400 si `days` no es 30. Sin cobros
+    responde 200 con las listas vacías. La respuesta no se guarda en caché.
+    """
+
+    def get(self, request) -> Response:
+        barberia = self.barberia_administrada(request)
+        DashboardQuerySerializer(data=request.query_params).is_valid(
+            raise_exception=True
+        )
+        resumen = metricas.resumir_dashboard(barberia)
+        respuesta = Response(DashboardAnaliticoSerializer(resumen).data)
+        respuesta["Cache-Control"] = "no-store"
+        return respuesta
 
 
 class PagosPendientesView(AdministradorDeBarberiaView):

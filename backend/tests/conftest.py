@@ -1,7 +1,7 @@
 """Fixtures compartidas de las pruebas de finanzas (HU-11).
 
 Solo agregan fixtures con nombre propio (`escenario_cobro`, `otra_barberia`,
-`api_de`, `escenario_inventario`...): no cambian ni reemplazan ninguno de los
+`api_de`, `escenario_inventario`, `escenario_metricas`...): no cambian ni reemplazan ninguno de los
 fixtures de otras pruebas.
 """
 
@@ -265,6 +265,44 @@ def escenario_inventario(escenario_cobro):
     e.mascarilla = servicio()
     e.mascarilla_negra = producto()
     insumo(e.mascarilla, e.mascarilla_negra)
+    return e
+
+
+@pytest.fixture
+def escenario_metricas(escenario_cobro):
+    """Cobros en momentos exactos para medir el dashboard analítico (HU-16)."""
+    e = escenario_cobro
+
+    def nuevo_barbero(nombre):
+        return Barbero.objects.create(barberia=e.barberia, name=nombre)
+
+    def nuevo_servicio(nombre, precio="25000.00"):
+        return Servicio.objects.create(
+            barberia=e.barberia,
+            name=nombre,
+            price=Decimal(precio),
+            duration_minutes=30,
+        )
+
+    def cobrar_cita(cita, momento):
+        return registrar_pago(
+            cita_id=cita.pk,
+            barberia=e.barberia,
+            administrador=e.admin,
+            metodo=Pago.Metodo.CASH,
+            ahora=momento,
+        )
+
+    def cobrar_en(momento, *, servicio=None, barbero=None):
+        cita = e.crear_cita(
+            servicio=servicio or e.servicio, barbero=barbero or e.barbero
+        )
+        return cobrar_cita(cita, momento)
+
+    e.nuevo_barbero = nuevo_barbero
+    e.nuevo_servicio = nuevo_servicio
+    e.cobrar_cita = cobrar_cita
+    e.cobrar_en = cobrar_en
     return e
 
 

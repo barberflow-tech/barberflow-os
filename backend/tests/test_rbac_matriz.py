@@ -132,6 +132,8 @@ CASOS = [
     ("post", "/api/v1/payments", {}, por_rol(401, 403, 403, 400)),
     ("get", "/api/v1/payments", None, por_rol(401, 403, 403, 200)),
     ("get", "/api/v1/payments/daily-summary", None, por_rol(401, 403, 403, 200)),
+    # Dashboard analitico (SCRUM-113): solo el administrador.
+    ("get", "/api/v1/analytics/dashboard", None, por_rol(401, 403, 403, 200)),
     # Cierre de caja (SCRUM-110): solo el administrador. Con un dia sin cierre
     # responde 404 y con cuerpo vacio 400: solo se verifica la autorizacion.
     (
@@ -306,6 +308,7 @@ RUTAS_REVISADAS = {
     "finanzas:pagos",
     "finanzas:resumen-diario",
     "finanzas:cierre-caja",
+    "finanzas:dashboard-analitico",
     "finanzas:pagos-pendientes",
     "finanzas:pagos-mios",
     "finanzas:recibo",

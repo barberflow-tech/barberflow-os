@@ -11,7 +11,7 @@ from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.citas.models import Cita
 from apps.usuarios.models import nombre_de
 
-from . import services
+from . import metricas, services
 from .models import CierreCaja, EstadoPago, Pago
 
 # Un ID mayor no cabe en un BigAutoField: se rechaza aqui y no en la consulta.
@@ -261,3 +261,62 @@ class CierreCajaSerializer(serializers.ModelSerializer):
     def get_closed_by_name(self, cierre: CierreCaja) -> str:
         usuario = cierre.administrador
         return nombre_de(usuario).strip() or usuario.get_username()
+
+
+class DashboardQuerySerializer(serializers.Serializer):
+    """Parámetros de GET /api/v1/analytics/dashboard: el periodo solo es de 30 días."""
+
+    days = serializers.ChoiceField(
+        choices=[metricas.DIAS_DEL_PERIODO],
+        required=False,
+        default=metricas.DIAS_DEL_PERIODO,
+    )
+
+
+class PeriodoSerializer(serializers.Serializer):
+    start = serializers.DateTimeField(source="inicio")
+    end = serializers.DateTimeField(source="fin")
+    timezone = serializers.CharField(source="zona_horaria")
+
+
+class IngresoMensualSerializer(serializers.Serializer):
+    month = serializers.CharField(source="mes")
+    month_start = serializers.DateField(source="inicio_del_mes")
+    total = serializers.DecimalField(max_digits=None, decimal_places=2)
+
+
+class ServicioVendidoSerializer(serializers.Serializer):
+    service_id = serializers.IntegerField(source="servicio_id")
+    service_name = serializers.CharField(source="servicio")
+    count = serializers.IntegerField(source="ventas")
+    total_amount = serializers.DecimalField(
+        source="ingresos", max_digits=None, decimal_places=2
+    )
+
+
+class ProductividadBarberoSerializer(serializers.Serializer):
+    barber_id = serializers.IntegerField(source="barbero_id")
+    barber_name = serializers.CharField(source="barbero")
+    services_count = serializers.IntegerField(source="servicios")
+    revenue = serializers.DecimalField(
+        source="ingresos", max_digits=None, decimal_places=2
+    )
+
+
+class DashboardAnaliticoSerializer(serializers.Serializer):
+    """Respuesta del dashboard: las claves que lee `dashboardApi.ts` y las nuevas."""
+
+    period_days = serializers.IntegerField(source="dias")
+    period = PeriodoSerializer(source="periodo")
+    currency = serializers.CharField(source="moneda")
+    total_income = serializers.DecimalField(
+        source="ingresos_totales", max_digits=None, decimal_places=2
+    )
+    monthly_income = IngresoMensualSerializer(source="ingresos_por_mes", many=True)
+    top_services = ServicioVendidoSerializer(source="servicios_mas_vendidos", many=True)
+    most_productive_barber = ProductividadBarberoSerializer(
+        source="barbero_mas_productivo", allow_null=True
+    )
+    barbers_productivity = ProductividadBarberoSerializer(
+        source="productividad_de_barberos", many=True
+    )

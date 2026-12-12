@@ -58,3 +58,46 @@ class Calificacion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.barber} {self.stars}★ (cita {self.appointment_id})"
+
+
+class EnvioEnlaceEvaluacion(models.Model):
+    """Control del correo que invita al cliente a calificar su cita (HU-18 / SCRUM-120).
+
+    Hay una sola fila por cita: la restricción única de la base es lo que impide un
+    segundo envío, aunque dos procesos coincidan. `SENT` significa que el proveedor
+    aceptó el mensaje, no que el cliente lo recibió. Un `SENDING` que no se cerró
+    (el proceso murió) queda como está: no se sabe si el correo salió, así que no se
+    reenvía. El detalle de cada intento vive en el `EmailDelivery` vinculado.
+    """
+
+    class Estado(models.TextChoices):
+        PENDING = "PENDING", "Pendiente"
+        SENDING = "SENDING", "Enviando"
+        SENT = "SENT", "Enviado"
+        FAILED = "FAILED", "Fallido"
+
+    appointment = models.OneToOneField(
+        "citas.Cita", on_delete=models.PROTECT, related_name="envio_evaluacion"
+    )
+    status = models.CharField(
+        max_length=7, choices=Estado.choices, default=Estado.PENDING
+    )
+    attempts = models.PositiveSmallIntegerField(default=0)
+    # Cuándo se reclamó el último intento; con él se espera entre reintentos.
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    # Último intento de envío; su estado dice si el proveedor aceptó o falló.
+    delivery = models.ForeignKey(
+        "notificaciones.EmailDelivery",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="envios_evaluacion",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"Enlace de la cita {self.appointment_id} ({self.status})"

@@ -7,6 +7,7 @@ ningún puntaje, así que la lectura siguiente a una calificación ya la incluye
 from collections import defaultdict
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
@@ -14,7 +15,7 @@ from apps.barberos.models import Barbero
 from apps.citas.models import Cita
 
 from .models import Calificacion
-from .reputacion import resumir_reputacion
+from .reputacion import resumir_rating_publico, resumir_reputacion
 
 ESTADOS_CALIFICABLES = (Cita.Estado.COMPLETED, Cita.Estado.PAID)
 
@@ -110,6 +111,25 @@ def reputacion_del_barbero(barbero: Barbero) -> dict:
     """Reputación del barbero; sin suficientes notas no muestra resultado."""
     calificaciones = _calificaciones_por_barbero([barbero.pk])[barbero.pk]
     return _reputacion(barbero, calificaciones)
+
+
+def ratings_publicos(barberos_ids: list[int]) -> dict[int, dict]:
+    """Rating público de cada barbero pedido, con una sola consulta agrupada.
+
+    La base cuenta y suma las estrellas; aquí solo se dividen dos enteros por
+    barbero. Quien no tiene notas no aparece en la consulta y cuenta como cero.
+    """
+    filas = (
+        Calificacion.objects.filter(barber_id__in=barberos_ids)
+        .values("barber_id")
+        .annotate(cantidad=Count("pk"), suma=Sum("stars"))
+        .order_by("barber_id")
+    )
+    totales = {fila["barber_id"]: (fila["cantidad"], fila["suma"]) for fila in filas}
+    return {
+        barbero_id: resumir_rating_publico(*totales.get(barbero_id, (0, 0)))
+        for barbero_id in barberos_ids
+    }
 
 
 def reputaciones_de_barberia(barberia) -> list[dict]:

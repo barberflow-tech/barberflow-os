@@ -5,6 +5,11 @@ import { cn } from '@/lib/utils'
 import { tarjeta, tarjetaActiva } from './estilos'
 import { TrabajosBarbero } from './TrabajosBarbero'
 
+const formatoPromedio = new Intl.NumberFormat('es-CO', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 const iniciales = (nombre: string) => nombre.slice(0, 2).toUpperCase()
 
 export function PasoBarbero() {
@@ -56,6 +61,7 @@ export function PasoBarbero() {
       <div className="grid gap-3 sm:grid-cols-3">
         {barberos.map((b) => {
           const activo = elegido?.id === b.id
+          const rating = b.ratingPublico
           return (
             <button
               key={b.id}
@@ -80,16 +86,27 @@ export function PasoBarbero() {
               <span className="text-xs text-[#101820]/55 dark:text-[#F7F1E8]/55">
                 {b.rol}
               </span>
-              <span className="mt-1 text-xs text-[#101820]/55 dark:text-[#F7F1E8]/55">
-                {b.calificacion > 0 && (
+              <span className="mt-1 text-xs text-[#101820]/75 dark:text-[#F7F1E8]/75">
+                {rating ? (
                   <>
-                    <span className="text-[#C9A227]">★</span>{' '}
-                    <span className="font-semibold text-[#C9A227]">
-                      {b.calificacion.toFixed(1)}
+                    <span
+                      aria-hidden="true"
+                      className="text-[#174A7E] dark:text-[#8BBBEA]"
+                    >
+                      ★
                     </span>{' '}
-                    ·{' '}
+                    <span className="font-semibold">
+                      {formatoPromedio.format(rating.promedio)} de 5 · {rating.cantidad}{' '}
+                      calificaciones
+                    </span>
                   </>
+                ) : rating === null ? (
+                  'Aún sin suficientes evaluaciones'
+                ) : (
+                  'Rating no disponible'
                 )}
+              </span>
+              <span className="text-xs text-[#101820]/55 dark:text-[#F7F1E8]/55">
                 Disponible
               </span>
             </button>

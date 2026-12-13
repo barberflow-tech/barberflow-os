@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 from apps.barberias.models import barberia_de
 from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero, PortfolioBarbero
+from apps.calificaciones.services import ratings_publicos
 from apps.catalogo.context import obtener_barberia_catalogo
 from apps.catalogo.models import Servicio
 from apps.usuarios.models import Rol, nombre_de
@@ -316,6 +317,15 @@ def _barberos_visibles():
     )
 
 
+def _datos_publicos(barberos: list[Barbero]) -> list[dict]:
+    """Los barberos como los ve un cliente, con el rating de todos en una consulta."""
+    ratings = ratings_publicos([barbero.pk for barbero in barberos])
+    serializador = BarberoPublicoSerializer(
+        barberos, many=True, context={"ratings": ratings}
+    )
+    return serializador.data
+
+
 def _barberia_del_admin(request):
     barberia = barberia_de(request.user)
     if barberia is None:
@@ -395,7 +405,7 @@ class BarberoListView(APIView):
             barberos = barberos.filter(
                 servicios__pk=int(servicio), servicios__is_active=True
             )
-        return Response(BarberoPublicoSerializer(barberos.distinct(), many=True).data)
+        return Response(_datos_publicos(list(barberos.distinct())))
 
 
 class CandidatosBarberoView(APIView):

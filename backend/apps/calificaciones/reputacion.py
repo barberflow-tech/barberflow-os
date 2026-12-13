@@ -9,18 +9,39 @@ pueda deducir quién calificó.
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from apps.puntajes.scoring import calcular_reputacion
+from apps.puntajes.scoring import MINIMO_CALIFICACIONES, calcular_reputacion
 
 # Cuántas calificaciones recientes se muestran.
 RECIENTES = 10
 DOS_DECIMALES = Decimal("0.01")
 
 
+def promedio_de_suma(suma: int, cantidad: int) -> Decimal:
+    """Promedio simple a dos decimales (mitad hacia arriba) de una suma y su cantidad."""
+    return (Decimal(suma) / cantidad).quantize(DOS_DECIMALES, ROUND_HALF_UP)
+
+
 def promedio_de(notas: list[int]) -> Decimal | None:
     """Promedio simple a dos decimales (mitad hacia arriba); None sin notas."""
     if not notas:
         return None
-    return (Decimal(sum(notas)) / len(notas)).quantize(DOS_DECIMALES, ROUND_HALF_UP)
+    return promedio_de_suma(sum(notas), len(notas))
+
+
+def resumir_rating_publico(cantidad: int, suma: int) -> dict:
+    """Rating público de un barbero a partir de cuántas notas tiene y cuánto suman.
+
+    Es el único dato que ve cualquier visitante: promedio y cantidad, nunca
+    comentarios ni clientes. Con menos notas que el mínimo no se publica ni el
+    promedio ni la cantidad, y tampoco se inventa un cero.
+    """
+    hay_suficientes = cantidad >= MINIMO_CALIFICACIONES
+    return {
+        "average": promedio_de_suma(suma, cantidad) if hay_suficientes else None,
+        "count": cantidad if hay_suficientes else None,
+        "minimum_required": MINIMO_CALIFICACIONES,
+        "is_sufficient": hay_suficientes,
+    }
 
 
 def resumir_reputacion(calificaciones: list[dict]) -> dict:

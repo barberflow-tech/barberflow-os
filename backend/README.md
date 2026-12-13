@@ -186,6 +186,44 @@ se calcula al consultar, así que una calificación nueva ya cuenta en la lectur
 - **Anonimato:** cada calificación reciente muestra solo `stars`, `comment` y `date`
   (el día). Ninguna lectura incluye al cliente, la cita, el servicio ni la hora.
 
+## Enlace de evaluación y rating público (HU-18, SCRUM-120)
+
+Dos piezas sobre la calificación de SCRUM-99, que no cambia.
+
+**Enlace por correo tras el cobro.** Al confirmarse `POST /api/v1/payments`, el cliente
+con cuenta recibe un correo para calificar su cita. En local no hace falta un proveedor:
+sin `EMAIL_HOST` el correo sale en el log del backend (`docker compose logs backend`).
+
+- **A dónde lleva:** `{FRONTEND_URL}/perfil`, donde está el botón «Calificar». El enlace
+  no lleva identificadores ni token: calificar sigue exigiendo sesión y que la cita sea
+  del cliente. El correo solo nombra el servicio y al barbero.
+- **Cuándo se envía:** después de confirmar el cobro y fuera de su transacción
+  (`avisar_cobro`). Un fallo del correo se registra en el log y no cambia el 201 ni
+  deshace el pago. Los visitantes sin cuenta no tienen correo y no reciben nada.
+- **Una sola vez:** `EnvioEnlaceEvaluacion` guarda un envío por cita, con estado
+  `PENDING`, `SENDING`, `SENT` o `FAILED`, los intentos y el último `EmailDelivery`.
+  La cita se bloquea al reclamar el envío y la base impide un segundo registro.
+  `SENT` quiere decir que el proveedor aceptó el mensaje, no que el cliente lo recibió.
+- **Reintentos:** solo de los `FAILED`, hasta 3 intentos y con 10 minutos entre ellos.
+  Un envío que se quedó en `SENDING` (el proceso murió) no se reenvía porque no se sabe
+  si el correo salió. Se ejecuta a mano o con un cron:
+  `docker compose exec backend python manage.py reintentar_enlaces_evaluacion`.
+  El comando también cuenta los envíos atascados (más de 15 minutos en `SENDING`)
+  para revisarlos.
+
+**Rating público.** `GET /api/v1/barbers` (sin sesión) suma `rating` a cada barbero:
+
+| Situación | `average` | `count` | `is_sufficient` |
+| --- | --- | --- | --- |
+| 5 o más calificaciones | `"4.60"` (dos decimales) | cantidad | `true` |
+| Menos de 5 | `null` | `null` | `false` |
+
+`minimum_required` siempre vale 5. Con pocas notas no se publica ningún número, ni un
+cero. El promedio es el mismo `average` de la reputación privada. Se calcula al
+consultar, con una sola consulta agrupada para toda la lista. El alta de un barbero y
+`PUT /barbers/{id}/services` devuelven también `rating`. Nunca se publican comentarios,
+clientes ni citas.
+
 ## Descuento de insumos por servicio (HU-14, SCRUM-105)
 
 `apps/inventario` guarda los productos de la barbería y cuántas unidades consume cada

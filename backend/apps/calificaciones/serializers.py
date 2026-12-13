@@ -39,6 +39,18 @@ class CalificacionRecienteSerializer(serializers.Serializer):
     date = serializers.DateField()
 
 
+class RatingPublicoSerializer(serializers.Serializer):
+    """Rating que ve cualquier visitante: promedio y cantidad, sin comentarios ni clientes.
+
+    Bajo el mínimo de calificaciones `average` y `count` salen nulos.
+    """
+
+    average = serializers.DecimalField(max_digits=3, decimal_places=2, allow_null=True)
+    count = serializers.IntegerField(allow_null=True)
+    minimum_required = serializers.IntegerField()
+    is_sufficient = serializers.BooleanField()
+
+
 class ReputacionSerializer(serializers.Serializer):
     barber_id = serializers.IntegerField()
     name = serializers.CharField()

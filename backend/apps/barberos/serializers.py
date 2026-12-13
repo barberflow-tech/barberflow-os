@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.barberos.models import Barbero, HorarioBarbero, PortfolioBarbero
+from apps.calificaciones.serializers import RatingPublicoSerializer
+from apps.calificaciones.services import ratings_publicos
 from apps.catalogo.models import Servicio
 
 from .services import MAX_UPLOAD_SIZE
@@ -166,12 +168,21 @@ def datos_horario_semanal(barbero, horarios) -> dict:
 
 
 class BarberoPublicoSerializer(serializers.Serializer):
-    """Barbero visible al cliente, con los servicios que realiza."""
+    """Barbero visible al cliente, con los servicios que realiza y su rating público.
+
+    Para una lista, la vista pasa en el contexto `ratings` (barbero -> rating) y así
+    se calculan todos con una sola consulta. Sin él, se calcula el de ese barbero.
+    """
 
     id = serializers.IntegerField()
     name = serializers.CharField()
     servicios = serializers.SerializerMethodField()
     working_days = serializers.SerializerMethodField()
+    rating = serializers.SerializerMethodField()
+
+    def get_rating(self, barbero) -> dict:
+        ratings = self.context.get("ratings") or ratings_publicos([barbero.pk])
+        return RatingPublicoSerializer(ratings[barbero.pk]).data
 
     def get_servicios(self, barbero):
         return [s.pk for s in barbero.servicios.all() if s.is_active]

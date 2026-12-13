@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.barberias.models import barberia_de
 from apps.barberos.context import barbero_de
 from apps.barberos.models import Barbero
+from apps.calificaciones.services_enlace import avisar_cobro
 from apps.inventario.serializers import AlertaInventarioSerializer
 from apps.usuarios.permissions import SoloAdministrador, SoloBarbero
 
@@ -121,7 +122,9 @@ class PagosView(AdministradorDeBarberiaView):
 
     POST body: {"appointment": id, "method": "CASH" | "CARD", "reference": "..."}
     (la referencia es opcional y solo con tarjeta). Responde 201 con el recibo y
-    `inventory_alerts`: los insumos sin existencias suficientes (HU-14).
+    `inventory_alerts`: los insumos sin existencias suficientes (HU-14). Ya
+    confirmado el cobro, se envía al cliente el enlace para calificar (HU-18); un
+    fallo del correo no cambia la respuesta.
     401 sin sesión, 403 si no es administrador, 404 si la cita no existe o es de
     otra barbería, y 409 si la cita ya está pagada (`payment_already_registered`)
     o no está completada (`appointment_not_payable`).
@@ -168,6 +171,7 @@ class PagosView(AdministradorDeBarberiaView):
             logger.exception("Fallo al registrar el pago")
             raise ErrorAlRegistrarPago() from exc
 
+        avisar_cobro(pago.appointment_id)
         recibo = ReciboSerializer(pago).data
         alertas = pago.alertas_inventario.select_related("producto")
         recibo["inventory_alerts"] = AlertaInventarioSerializer(alertas, many=True).data

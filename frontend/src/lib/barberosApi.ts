@@ -9,6 +9,12 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
 /** Error con un mensaje apto para mostrar al usuario. */
 export class BarberosError extends Error {}
 
+interface RatingPublicoApi {
+  average: string | null
+  count: number | null
+  is_sufficient: boolean
+}
+
 export interface BarberoApi {
   id: number
   name: string
@@ -16,6 +22,7 @@ export interface BarberoApi {
   servicios: number[]
   /** Días que atiende según su horario (0 lunes … 6 domingo). */
   working_days?: number[]
+  rating?: RatingPublicoApi
 }
 
 export interface FotoPublicaApi {

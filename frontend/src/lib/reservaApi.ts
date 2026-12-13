@@ -22,6 +22,7 @@ export interface Barbero {
   nombre: string
   rol: string
   calificacion: number
+  ratingPublico?: { promedio: number; cantidad: number } | null
   /** Días que atiende (0 lunes … 6 domingo), del horario que configuró el admin. */
   diasLaborales?: number[]
 }
@@ -67,12 +68,11 @@ export interface NuevaCita {
   contactoCelular?: string
 }
 
-// Rol y calificación siguen viniendo del prototipo de Figma (Prototipo interactivo
-// BarberFlow OS): el backend aún no los guarda (gestión de barberos, HU-08).
-const EXTRAS_PROTOTIPO: Record<string, Pick<Barbero, 'rol' | 'calificacion'>> = {
-  Thiago: { rol: 'Master barber', calificacion: 4.9 },
-  Andrés: { rol: 'Barber senior', calificacion: 4.8 },
-  Nicolás: { rol: 'Barber', calificacion: 4.7 },
+// Etiquetas de rol del prototipo, hasta que el backend exponga el rol.
+const ROLES_PROTOTIPO: Record<string, string> = {
+  Thiago: 'Master barber',
+  Andrés: 'Barber senior',
+  Nicolás: 'Barber',
 }
 
 const ZONA_BARBERIA = 'America/Bogota'
@@ -140,12 +140,23 @@ export async function listarServicios(): Promise<Servicio[]> {
 /** Barberos que realizan el servicio (los asigna el admin); sin servicio, todos. */
 export async function listarBarberos(servicioId?: number): Promise<Barbero[]> {
   const barberos = await listarBarberosApi(servicioId)
-  return barberos.map((b) => ({
-    id: b.id,
-    nombre: b.name,
-    diasLaborales: b.working_days,
-    ...(EXTRAS_PROTOTIPO[b.name] ?? { rol: 'Barbero', calificacion: 0 }),
-  }))
+  return barberos.map(({ id, name, working_days, rating }) => {
+    const ratingPublico =
+      rating?.is_sufficient && rating.average != null && rating.count != null
+        ? { promedio: Number(rating.average), cantidad: rating.count }
+        : rating
+          ? null
+          : undefined
+
+    return {
+      id,
+      nombre: name,
+      rol: ROLES_PROTOTIPO[name] ?? 'Barbero',
+      calificacion: ratingPublico?.promedio ?? 0,
+      ratingPublico,
+      diasLaborales: working_days,
+    }
+  })
 }
 
 interface SlotApi {

@@ -136,6 +136,7 @@ describe('ReservaWizard', () => {
 
     await user.type(screen.getByLabelText(/nombre completo/i), 'Juan Esteban Gómez')
     await user.type(screen.getByLabelText(/celular/i), '3004567890')
+    await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
     await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
 
     expect(
@@ -167,6 +168,7 @@ describe('ReservaWizard', () => {
     await llegarAlPaso4(user)
     await user.type(screen.getByLabelText(/nombre completo/i), 'Juan Esteban Gómez')
     await user.type(screen.getByLabelText(/celular/i), '3004567890')
+    await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
     await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
     await screen.findByRole('heading', { name: /reserva confirmada/i })
 
@@ -186,6 +188,7 @@ describe('ReservaWizard', () => {
     await user.type(screen.getByLabelText(/nombre completo/i), 'Juan Esteban Gómez')
     await user.type(screen.getByLabelText(/celular/i), '3004567890')
 
+    await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
     await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/ya no esta disponible/i)
@@ -298,6 +301,7 @@ describe('ReservaWizard: datos de contacto según la sesión', () => {
     await llegarAlPaso4(user)
 
     await user.type(screen.getByLabelText(/celular/i), '3004567890')
+    await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
     await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
 
     expect(
@@ -308,5 +312,56 @@ describe('ReservaWizard: datos de contacto según la sesión', () => {
       contactoNombre: 'Ana Pérez',
       contactoCelular: '3004567890',
     })
+  })
+})
+
+describe('ReservaWizard: aceptación de políticas (HU-02)', () => {
+  beforeEach(() => {
+    useReservaWizardStore.getState().reiniciar()
+    vi.clearAllMocks()
+  })
+
+  async function completarDatos(user: ReturnType<typeof userEvent.setup>) {
+    await llegarAlPaso4(user)
+    await user.type(screen.getByLabelText(/nombre completo/i), 'Juan Esteban Gómez')
+    await user.type(screen.getByLabelText(/celular/i), '3004567890')
+  }
+
+  it('Dado que no acepta las políticas, cuando confirma, entonces no se agenda y se le pide', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await completarDatos(user)
+
+    await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
+
+    expect(
+      await screen.findByText('Acepta las políticas para confirmar tu reserva.'),
+    ).toBeInTheDocument()
+    expect(crearCita).not.toHaveBeenCalled()
+  })
+
+  it('Dado el paso 4, entonces muestra las políticas y enlaza el texto completo sin perder la reserva', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await llegarAlPaso4(user)
+
+    expect(screen.getByText(/más de 2 horas de anticipación/i)).toBeInTheDocument()
+    const enlace = screen.getByRole('link', { name: /leer las políticas completas/i })
+    expect(enlace).toHaveAttribute('href', '/terminos')
+    expect(enlace).toHaveAttribute('target', '_blank')
+  })
+
+  it('Dado que las acepta, cuando confirma, entonces la cita se agenda', async () => {
+    const user = userEvent.setup()
+    renderWizard()
+    await completarDatos(user)
+
+    await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
+    await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
+
+    expect(
+      await screen.findByRole('heading', { name: /reserva confirmada/i }),
+    ).toBeInTheDocument()
+    expect(crearCita).toHaveBeenCalledOnce()
   })
 })

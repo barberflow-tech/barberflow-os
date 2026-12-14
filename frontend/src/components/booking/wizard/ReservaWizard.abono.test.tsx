@@ -65,6 +65,7 @@ async function confirmarReserva(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /continuar/i }))
   await user.type(screen.getByLabelText(/nombre completo/i), 'Juan Esteban Gómez')
   await user.type(screen.getByLabelText(/celular/i), '3004567890')
+  await user.click(screen.getByRole('checkbox', { name: /acepto las políticas/i }))
   await user.click(screen.getByRole('button', { name: /confirmar reserva/i }))
 }
 

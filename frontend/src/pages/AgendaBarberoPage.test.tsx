@@ -108,3 +108,80 @@ describe('Agenda del barbero (SCRUM-75)', () => {
     )
   })
 })
+
+describe('Inasistencia del cliente (HU-07)', () => {
+  beforeEach(() => {
+    useAuthStore.getState().setSession({
+      accessToken: 'token',
+      user: { id: 10, email: 'barbero@example.com', role: 'barbero' },
+    })
+  })
+  afterEach(() => {
+    useAuthStore.getState().clearSession()
+    vi.unstubAllGlobals()
+  })
+
+  function simular(alMarcar: Response, citaDeLaAgenda: object = cita) {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(alMarcar.clone())
+        : respuesta([citaDeLaAgenda]),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const envios = (fetchMock: ReturnType<typeof simular>) =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+  it('Dado que el cliente no llegó, cuando lo confirma, entonces sale de la agenda', async () => {
+    const fetchMock = simular(
+      new Response(JSON.stringify({ id: 42, status: 'NO_SHOW' })),
+    )
+    abrir('/barbero/agenda')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No asistió' }))
+    // Marcarlo pesa en el riesgo del cliente: primero se confirma.
+    expect(envios(fetchMock)).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, no asistió' }))
+
+    expect(await screen.findByText('No tienes citas pendientes.')).toBeInTheDocument()
+    expect(envios(fetchMock)[0][0]).toContain('/api/v1/appointments/42/no-show')
+  })
+
+  it('Dado que se arrepiente, cuando vuelve, entonces no se envía nada', async () => {
+    const fetchMock = simular(new Response('{}'))
+    abrir('/barbero/agenda')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No asistió' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Volver' }))
+
+    expect(screen.getByRole('button', { name: 'Completar cita' })).toBeInTheDocument()
+    expect(envios(fetchMock)).toHaveLength(0)
+  })
+
+  it('Dado un rechazo del servidor, cuando lo confirma, entonces explica el motivo', async () => {
+    simular(
+      new Response(JSON.stringify({ detail: 'La cita ya fue cerrada.' }), {
+        status: 409,
+      }),
+    )
+    abrir('/barbero/agenda')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No asistió' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, no asistió' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La cita ya fue cerrada.',
+    )
+    expect(screen.getByText('Ana Ruiz')).toBeInTheDocument()
+  })
+
+  it('Dada una cita que no ha empezado, entonces no ofrece marcar la inasistencia', async () => {
+    simular(new Response('{}'), { ...cita, can_complete: false, status: 'CONFIRMED' })
+    abrir('/barbero/agenda')
+
+    expect(await screen.findByText('Confirmada')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No asistió' })).not.toBeInTheDocument()
+  })
+})

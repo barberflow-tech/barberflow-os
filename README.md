@@ -303,6 +303,7 @@ Una cita reservada cuando su ventana ya pasó no recibe ese aviso.
 | `POST /api/v1/appointments` | Público, requiere datos de contacto | Permitido según contexto | Permitido con membresía | Permitido con membresía |
 | `GET /api/v1/appointments/mine` | 401 | 403 | Citas pendientes propias en su barbería (con `?include_overdue=1`, también las confirmadas sin completar de días anteriores) | 403 |
 | `POST /api/v1/appointments/{id}/complete` | 401 | 403 | Cita propia confirmada que ya inició | 403 |
+| `POST /api/v1/appointments/{id}/no-show` | 401 | 403 | Cita propia confirmada que ya inició: queda como inasistencia | 403 |
 | `GET` y `POST /api/v1/barbers/me/portfolio` | 401 | 403 | Portafolio propio, con barbero activo vinculado | 403 |
 | `GET /api/v1/barbers/candidates` y `POST /api/v1/barbers` | 401 | 403 | 403 | Admin de la barbería: lista usuarios con rol barbero sin ficha y los da de alta |
 | `PATCH /api/v1/barbers/{id}/commission` | 401 | 403 | 403 | Barbero de su barbería activa |

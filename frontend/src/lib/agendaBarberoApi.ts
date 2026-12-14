@@ -53,3 +53,7 @@ export async function listarAgenda(signal: AbortSignal): Promise<CitaAgenda[]> {
 export async function completarCita(id: number): Promise<void> {
   await solicitar(`${CITAS}/${id}/complete`, 'POST')
 }
+
+export async function marcarNoAsistio(id: number): Promise<void> {
+  await solicitar(`${CITAS}/${id}/no-show`, 'POST')
+}

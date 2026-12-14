@@ -10,6 +10,7 @@ from .views import (
     DisponibilidadView,
     HistorialCitasView,
     HistorialClienteView,
+    NoAsistioCitaBarberoView,
     NotasClienteView,
     ReprogramarCitaView,
 )
@@ -50,6 +51,11 @@ urlpatterns = [
         r"^appointments/(?P<cita_id>\d{1,18})/complete/?$",
         CompletarCitaBarberoView.as_view(),
         name="completar-barbero",
+    ),
+    re_path(
+        r"^appointments/(?P<cita_id>\d{1,18})/no-show/?$",
+        NoAsistioCitaBarberoView.as_view(),
+        name="no-asistio-barbero",
     ),
     re_path(
         r"^barbers/me/clients/(?P<cliente_id>\d{1,18})/history/?$",

@@ -3,6 +3,7 @@ import { listarServiciosApi, type ServicioApi } from '@/lib/catalogoApi'
 import {
   actualizarCantidadProducto,
   asignarInsumoAServicio,
+  crearProductoInventario,
   listarAsignacionesInsumos,
   listarProductosInventario,
   type AsignacionInsumoServicio,
@@ -19,6 +20,11 @@ export function PanelInventarioAdmin() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<string | null>(null)
+
+  const [nuevoNombre, setNuevoNombre] = useState('')
+  const [nuevaUnidad, setNuevaUnidad] = useState('und')
+  const [nuevasExistencias, setNuevasExistencias] = useState('0')
+  const [creandoProducto, setCreandoProducto] = useState(false)
 
   const [servicioSeleccionado, setServicioSeleccionado] = useState('')
   const [productoSeleccionado, setProductoSeleccionado] = useState('')
@@ -88,6 +94,46 @@ export function PanelInventarioAdmin() {
       cancelado = true
     }
   }, [])
+
+  async function manejarCrearProducto(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setMensaje(null)
+
+    const nombre = nuevoNombre.trim()
+    if (!nombre) {
+      setError('Escribe el nombre del producto.')
+      return
+    }
+    if (!/^\d+$/.test(nuevasExistencias)) {
+      setError('Las existencias deben ser un número entero de 0 en adelante.')
+      return
+    }
+
+    setCreandoProducto(true)
+    try {
+      const creado = await crearProductoInventario({
+        nombre,
+        unidad: nuevaUnidad.trim() || 'und',
+        cantidad: Number(nuevasExistencias),
+      })
+      setProductos((prev) =>
+        [...prev, creado].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+      )
+      setCantidadesEditadas((prev) => ({
+        ...prev,
+        [String(creado.id)]: String(creado.cantidad),
+      }))
+      setNuevoNombre('')
+      setNuevaUnidad('und')
+      setNuevasExistencias('0')
+      setMensaje(`Producto ${creado.nombre} creado.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear el producto.')
+    } finally {
+      setCreandoProducto(false)
+    }
+  }
 
   async function manejarGuardarCantidad(producto: ProductoInventario) {
     setError(null)
@@ -197,6 +243,78 @@ export function PanelInventarioAdmin() {
         <p>Cargando inventario...</p>
       ) : (
         <>
+          <div className="space-y-4 rounded border p-4">
+            <h2 className="text-lg font-semibold">Nuevo producto</h2>
+            <form
+              noValidate
+              onSubmit={(e) => void manejarCrearProducto(e)}
+              className="flex flex-wrap gap-3"
+            >
+              <div>
+                <label
+                  htmlFor="input-nombre-producto"
+                  className="block text-sm font-medium"
+                >
+                  Nombre del producto
+                </label>
+                <input
+                  id="input-nombre-producto"
+                  type="text"
+                  maxLength={150}
+                  value={nuevoNombre}
+                  onChange={(e) => setNuevoNombre(e.target.value)}
+                  placeholder="Ej. Cera fijadora"
+                  className="rounded border px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="input-unidad-producto"
+                  className="block text-sm font-medium"
+                >
+                  Unidad
+                </label>
+                <input
+                  id="input-unidad-producto"
+                  type="text"
+                  maxLength={20}
+                  value={nuevaUnidad}
+                  onChange={(e) => setNuevaUnidad(e.target.value)}
+                  className="w-24 rounded border px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="input-existencias-producto"
+                  className="block text-sm font-medium"
+                >
+                  Existencias iniciales
+                </label>
+                <input
+                  id="input-existencias-producto"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={nuevasExistencias}
+                  onChange={(e) => setNuevasExistencias(e.target.value)}
+                  className="w-32 rounded border px-3 py-2"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={creandoProducto}
+                  className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
+                >
+                  Crear producto
+                </button>
+              </div>
+            </form>
+          </div>
+
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Lista de productos</h2>

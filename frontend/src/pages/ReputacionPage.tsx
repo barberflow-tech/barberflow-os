@@ -36,6 +36,15 @@ function Estrellas({ valor }: { valor: number }) {
   )
 }
 
+function Aviso({ titular, detalle }: { titular: string; detalle: string }) {
+  return (
+    <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-white/15 dark:bg-[#151915]">
+      <p className={`${titulo} text-xl`}>{titular}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-white/55">{detalle}</p>
+    </div>
+  )
+}
+
 export function ReputacionPage() {
   const [reputacion, setReputacion] = useState<Reputacion | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -125,13 +134,16 @@ export function ReputacionPage() {
             </section>
           </div>
 
-          {reputacion.recientes.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-white/15 dark:bg-[#151915]">
-              <p className={`${titulo} text-xl`}>Aún no tienes calificaciones.</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-white/55">
-                Aparecerán aquí cuando un cliente califique un servicio tuyo.
-              </p>
-            </div>
+          {reputacion.recientes.length === 0 && reputacion.cantidad > 0 ? (
+            <Aviso
+              titular="Comentarios aún ocultos"
+              detalle={`Se muestran a partir de ${MINIMO_CALIFICACIONES} calificaciones, para proteger a quien opina.`}
+            />
+          ) : reputacion.recientes.length === 0 ? (
+            <Aviso
+              titular="Aún no tienes calificaciones."
+              detalle="Aparecerán aquí cuando un cliente califique un servicio tuyo."
+            />
           ) : (
             <section className={`${panel} mt-4`}>
               <h2 className={`${titulo} text-xl`}>Recientes</h2>

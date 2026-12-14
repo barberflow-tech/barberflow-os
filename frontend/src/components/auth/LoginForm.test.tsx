@@ -342,3 +342,23 @@ describe('LoginForm', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('LoginForm: términos', () => {
+  it('Dado el panel de acceso, entonces el enlace de términos abre la página sin perder lo escrito', () => {
+    render(<LoginForm />)
+
+    const enlace = screen.getByRole('link', { name: 'Términos y condiciones' })
+    expect(enlace).toHaveAttribute('href', '/terminos')
+    expect(enlace).toHaveAttribute('target', '_blank')
+  })
+})
+
+describe('LoginForm: panel de presentación', () => {
+  it('Dado el panel de acceso, entonces no muestra cifras que el sistema no calcula', () => {
+    render(<LoginForm />)
+
+    expect(screen.queryByText('+1.2K')).not.toBeInTheDocument()
+    expect(screen.queryByText('98%')).not.toBeInTheDocument()
+    expect(screen.queryByText('Clientes satisfechos')).not.toBeInTheDocument()
+  })
+})

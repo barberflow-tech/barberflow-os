@@ -273,21 +273,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </p>
         </div>
 
-        <div className="relative z-10 grid grid-cols-2 gap-4 pt-6 border-t border-[#F7F1E8]/15">
-          <div>
-            <span className="text-2xl font-[Barlow_Condensed] font-bold text-[#F7F1E8] block">
-              +1.2K
-            </span>
-            <span className="text-xs text-[#F7F1E8]/60">Citas gestionadas</span>
-          </div>
-          <div>
-            <span className="text-2xl font-[Barlow_Condensed] font-bold text-[#F7F1E8] block">
-              98%
-            </span>
-            <span className="text-xs text-[#F7F1E8]/60">Clientes satisfechos</span>
-          </div>
-        </div>
-
         <div className="relative z-10 mt-8 text-[11px] text-[#F7F1E8]/45">
           © 2026 BarberFlow OS · Popayán, Colombia
         </div>
@@ -855,7 +840,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           <p className="text-[11px] text-center text-[#101820]/50 dark:text-[#F7F1E8]/50 pt-2">
             Al continuar aceptas los{' '}
             <a
-              href="#terms"
+              href="/terminos"
+              target="_blank"
+              rel="noreferrer"
               className="underline hover:text-[#B3263B] dark:hover:text-[#E5283C]"
             >
               Términos y condiciones

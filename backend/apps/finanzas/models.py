@@ -93,6 +93,11 @@ class Pago(models.Model):
     )
     # Copia de `cita.price` al cobrar: el catalogo no altera el historico (HU-10).
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    # Parte de `amount` que ya estaba pagada con el abono (HU-20): en caja solo se
+    # recibe la diferencia, con el metodo indicado abajo.
+    deposit_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0")
+    )
     method = models.CharField(max_length=4, choices=Metodo.choices)
     # Referencia del voucher del datafono. El cobro con tarjeta se hace fuera del
     # sistema: aqui solo se registra.
@@ -133,12 +138,23 @@ class Pago(models.Model):
                 condition=models.Q(amount__gte=0),
                 name="pago_monto_no_negativo",
             ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    deposit_amount__gte=0, deposit_amount__lte=models.F("amount")
+                ),
+                name="pago_abono_dentro_del_monto",
+            ),
             # La referencia del datafono solo existe en pagos con tarjeta.
             models.CheckConstraint(
                 condition=models.Q(method="CARD") | models.Q(card_reference=""),
                 name="pago_referencia_solo_tarjeta",
             ),
         ]
+
+    @property
+    def collected_amount(self) -> Decimal:
+        """Lo recibido en caja: el monto del servicio menos el abono ya pagado."""
+        return self.amount - self.deposit_amount
 
     def __str__(self) -> str:
         return f"Pago {self.receipt_number} de la cita {self.appointment_id}"

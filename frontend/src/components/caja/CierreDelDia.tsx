@@ -11,10 +11,11 @@ interface Props {
   esHoy: boolean
   cobros: number
   total: number
+  abonos: number
 }
 
 /** Botón «Cerrar caja» del historial, con resumen y confirmación (SCRUM-110). */
-export function CierreDelDia({ fecha, esHoy, cobros, total }: Props) {
+export function CierreDelDia({ fecha, esHoy, cobros, total, abonos }: Props) {
   const navegar = useNavigate()
   const [estado, setEstado] = useState<Estado>('consultando')
   const [error, setError] = useState('')
@@ -85,6 +86,12 @@ export function CierreDelDia({ fecha, esHoy, cobros, total }: Props) {
             Vas a cerrar {cobros} {cobros === 1 ? 'cobro' : 'cobros'} por{' '}
             {formatearPrecio(total)}.
           </p>
+          {abonos > 0 && (
+            <p className="mt-2 text-sm font-semibold">
+              De ese total, {formatearPrecio(abonos)} ya estaban abonados: en caja
+              entraron {formatearPrecio(total - abonos)}.
+            </p>
+          )}
           <p className="mt-2 text-sm text-app-fg/70">
             Las comisiones de esos cobros quedan liquidadas y el cierre no se puede
             deshacer.

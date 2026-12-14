@@ -136,6 +136,7 @@ def test_conjunto_de_ejemplo_da_los_totales_esperados(escenario_cobro, cobrar):
     assert datos["summary"] == {
         "total_transactions": 6,
         "total_amount": "142500.50",
+        "deposit_total": "0.00",
         "by_method": {
             "CASH": {"count": 4, "total": "87500.00"},
             "CARD": {"count": 2, "total": "55000.50"},
@@ -268,6 +269,7 @@ def test_flujo_completo_por_http_cobrar_y_consultar_hoy(escenario_cobro):
     assert datos["summary"] == {
         "total_transactions": 2,
         "total_amount": "50000.00",
+        "deposit_total": "0.00",
         "by_method": {
             "CASH": {"count": 1, "total": "25000.00"},
             "CARD": {"count": 1, "total": "25000.00"},
@@ -407,6 +409,7 @@ def test_cada_administrador_ve_solo_su_barberia(
     assert mia["summary"] == {
         "total_transactions": 2,
         "total_amount": "65000.00",
+        "deposit_total": "0.00",
         "by_method": {
             "CASH": {"count": 1, "total": "25000.00"},
             "CARD": {"count": 1, "total": "40000.00"},
@@ -416,6 +419,7 @@ def test_cada_administrador_ve_solo_su_barberia(
     assert otra["summary"] == {
         "total_transactions": 3,
         "total_amount": "80000.00",
+        "deposit_total": "0.00",
         "by_method": {
             "CASH": {"count": 2, "total": "10000.00"},
             "CARD": {"count": 1, "total": "70000.00"},

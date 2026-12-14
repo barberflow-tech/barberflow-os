@@ -77,6 +77,7 @@ def test_efectivo_y_tarjeta_con_precision_decimal_y_orden_estable(cobrar, consul
     assert resultado["summary"] == {
         "total_transactions": 3,
         "total_amount": "95000.60",
+        "deposit_total": "0.00",
         "by_method": {
             "CASH": {"count": 2, "total": "55000.40"},
             "CARD": {"count": 1, "total": "40000.20"},
@@ -105,6 +106,7 @@ def test_dia_sin_cobros(consultar):
         "summary": {
             "total_transactions": 0,
             "total_amount": "0.00",
+            "deposit_total": "0.00",
             "by_method": {
                 "CASH": {"count": 0, "total": "0.00"},
                 "CARD": {"count": 0, "total": "0.00"},

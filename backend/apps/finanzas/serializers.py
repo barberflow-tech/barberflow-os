@@ -12,6 +12,7 @@ from apps.citas.models import Cita
 from apps.usuarios.models import nombre_de
 
 from . import metricas, services
+from .cierre_caja import desglose_del_cierre
 from .models import CierreCaja, EstadoPago, Pago
 
 # Un ID mayor no cabe en un BigAutoField: se rechaza aqui y no en la consulta.
@@ -56,6 +57,9 @@ class PagoResumenSerializer(serializers.ModelSerializer):
     receipt_code = serializers.SerializerMethodField()
     method_label = serializers.CharField(source="get_method_display", read_only=True)
     payment_status = serializers.SerializerMethodField()
+    collected_amount = serializers.DecimalField(
+        max_digits=10, decimal_places=2, read_only=True
+    )
 
     class Meta:
         model = Pago
@@ -65,6 +69,8 @@ class PagoResumenSerializer(serializers.ModelSerializer):
             "receipt_code",
             "paid_at",
             "amount",
+            "deposit_amount",
+            "collected_amount",
             "method",
             "method_label",
             "client_name",
@@ -114,6 +120,7 @@ class TotalPorMetodoSerializer(serializers.Serializer):
 class TotalesDiariosSerializer(serializers.Serializer):
     total_transactions = serializers.IntegerField()
     total_amount = serializers.DecimalField(max_digits=None, decimal_places=2)
+    deposit_total = serializers.DecimalField(max_digits=None, decimal_places=2)
     by_method = serializers.DictField(child=TotalPorMetodoSerializer())
 
 
@@ -139,6 +146,8 @@ class ReciboSerializer(PagoResumenSerializer):
             "service_name",
             "barber_name",
             "amount",
+            "deposit_amount",
+            "collected_amount",
             "method",
             "method_label",
             "payment_status",
@@ -153,6 +162,8 @@ class CitaPorCobrarSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source="service.name", read_only=True)
     barber_name = serializers.CharField(source="barber.name", read_only=True)
     payment_status = serializers.SerializerMethodField()
+    deposit_amount = serializers.SerializerMethodField()
+    amount_due = serializers.SerializerMethodField()
 
     class Meta:
         model = Cita
@@ -165,6 +176,8 @@ class CitaPorCobrarSerializer(serializers.ModelSerializer):
             "start_at",
             "end_at",
             "price",
+            "deposit_amount",
+            "amount_due",
             "payment_status",
         ]
         read_only_fields = fields
@@ -174,6 +187,12 @@ class CitaPorCobrarSerializer(serializers.ModelSerializer):
 
     def get_payment_status(self, cita) -> str:
         return services.estado_de_pago(cita)
+
+    def get_deposit_amount(self, cita) -> str:
+        return f"{services.abono_aplicado(cita):.2f}"
+
+    def get_amount_due(self, cita) -> str:
+        return f"{cita.price - services.abono_aplicado(cita):.2f}"
 
 
 class RangoNominaSerializer(serializers.Serializer):
@@ -225,6 +244,12 @@ class FechaCierreSerializer(serializers.Serializer):
     date = serializers.DateField()
 
 
+class DesgloseCierreSerializer(serializers.Serializer):
+    cash_total = serializers.DecimalField(max_digits=None, decimal_places=2)
+    card_total = serializers.DecimalField(max_digits=None, decimal_places=2)
+    deposit_total = serializers.DecimalField(max_digits=None, decimal_places=2)
+
+
 class CierreCajaSerializer(serializers.ModelSerializer):
     """Cifras guardadas del cierre: lo que lleva el reporte que se imprime."""
 
@@ -261,6 +286,11 @@ class CierreCajaSerializer(serializers.ModelSerializer):
     def get_closed_by_name(self, cierre: CierreCaja) -> str:
         usuario = cierre.administrador
         return nombre_de(usuario).strip() or usuario.get_username()
+
+    def to_representation(self, cierre: CierreCaja) -> dict:
+        datos = super().to_representation(cierre)
+        datos.update(DesgloseCierreSerializer(desglose_del_cierre(cierre)).data)
+        return datos
 
 
 class DashboardQuerySerializer(serializers.Serializer):

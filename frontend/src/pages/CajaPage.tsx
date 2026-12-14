@@ -173,7 +173,8 @@ function PorCobrar() {
           >
             <p className="text-sm">
               <strong className="font-semibold">Pagada</strong> · recibo {pagada.codigo}{' '}
-              · {formatearPrecio(pagada.monto)} ({pagada.metodo})
+              · {formatearPrecio(pagada.cobrado)} ({pagada.metodo})
+              {pagada.abono > 0 && ` · abono previo ${formatearPrecio(pagada.abono)}`}
             </p>
             <Link to={`/recibo/${pagada.id}`} className={botonPrimario}>
               Ver recibo
@@ -251,8 +252,15 @@ function PorCobrar() {
                       </time>
                     </span>
                   </span>
-                  <span className="font-semibold tabular-nums">
-                    {formatearPrecio(cita.precio)}
+                  <span className="text-right">
+                    <span className="block font-semibold tabular-nums">
+                      {formatearPrecio(cita.porCobrar)}
+                    </span>
+                    {cita.abono > 0 && (
+                      <span className="block text-xs text-app-fg/60 tabular-nums">
+                        Abonó {formatearPrecio(cita.abono)}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -278,11 +286,32 @@ function PorCobrar() {
                 data-testid="caja-total"
                 className="font-['Playfair_Display',serif] text-4xl tabular-nums"
               >
-                {formatearPrecio(citaElegida.precio)}
+                {formatearPrecio(citaElegida.porCobrar)}
               </p>
               <p className="mt-1 text-sm text-app-fg/60">
                 {citaElegida.cliente} · {citaElegida.servicio}
               </p>
+              {citaElegida.abono > 0 && (
+                <dl className="mt-3 grid gap-1 border-t border-app-fg/10 pt-3 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt>Servicio</dt>
+                    <dd className="tabular-nums">
+                      {formatearPrecio(citaElegida.precio)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt>Abono ya pagado</dt>
+                    <dd className="tabular-nums">
+                      −{formatearPrecio(citaElegida.abono)}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              {citaElegida.porCobrar === 0 && (
+                <p className="mt-3 text-sm font-semibold">
+                  El abono cubre todo el servicio: no recibas dinero.
+                </p>
+              )}
             </div>
 
             <fieldset className="grid gap-2">
@@ -410,6 +439,14 @@ function Historial() {
               </dd>
             </div>
           ))}
+          {resumen.abonos > 0 && (
+            <div className={tarjeta}>
+              <dt className="text-sm text-app-fg/60">Abonos previos</dt>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatearPrecio(resumen.abonos)}
+              </dd>
+            </div>
+          )}
         </dl>
       )}
 
@@ -420,6 +457,7 @@ function Historial() {
           esHoy={fecha === hoy()}
           cobros={resumen.cantidad}
           total={resumen.total}
+          abonos={resumen.abonos}
         />
       )}
 
@@ -464,6 +502,12 @@ function Historial() {
                   · {pago.metodo}
                   {pago.referencia && ` · ref. ${pago.referencia}`}
                 </p>
+                {pago.abono > 0 && (
+                  <p className="text-sm text-app-fg/60">
+                    Abono previo {formatearPrecio(pago.abono)} · en caja{' '}
+                    {formatearPrecio(pago.cobrado)}
+                  </p>
+                )}
                 <p className="text-sm text-app-fg/60">Cobró {pago.cobradoPor}</p>
               </div>
               <div className="flex items-center gap-4">

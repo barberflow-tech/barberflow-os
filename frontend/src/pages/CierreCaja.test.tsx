@@ -179,3 +179,33 @@ describe('Cierre de caja (SCRUM-110)', () => {
     )
   })
 })
+
+describe('Reporte de cierre con abonos (HU-20)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('Dado un cierre con abonos, Cuando abre el reporte, Entonces dice cuánto hay en efectivo, tarjeta y abonos', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      json(200, {
+        ...CIERRE,
+        total_income: '80000.00',
+        cash_total: '27500.00',
+        card_total: '25000.00',
+        deposit_total: '27500.00',
+      }),
+    )
+    abrir('/admin/caja/cierre/2026-12-01')
+
+    const reporte = await screen.findByRole('article', { name: 'Reporte de cierre' })
+    expect(reporte).toHaveTextContent(/Ingresos\s*\$\s?80\.000/)
+    expect(reporte).toHaveTextContent(/Efectivo en caja\s*\$\s?27\.500/)
+    expect(reporte).toHaveTextContent(/Tarjeta\s*\$\s?25\.000/)
+    expect(reporte).toHaveTextContent(/Abonos previos\s*\$\s?27\.500/)
+  })
+})

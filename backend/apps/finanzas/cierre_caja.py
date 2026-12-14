@@ -7,14 +7,14 @@ from typing import TypedDict
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.barberias.models import barberia_de
 from apps.barberos.jornada import ZONA_HORARIA_BARBERIA
 from apps.usuarios.models import Rol, rol_de
 
-from .models import CierreCaja, Comision, EstadoComision
+from .models import CierreCaja, Comision, EstadoComision, Pago
 from .services import FinanzasError, bloquear_barberia_financiera, listar_pagos_del_dia
 
 
@@ -34,6 +34,20 @@ class DetalleBarbero(TypedDict):
     barber_id: int
     barber_name: str
     amount: str
+
+
+def desglose_del_cierre(cierre: CierreCaja) -> dict[str, Decimal]:
+    """Donde esta el dinero de un cierre: efectivo, tarjeta y abonos previos.
+
+    Los pagos de un cierre confirmado son inmutables, asi que se suman al consultar.
+    """
+    recibido = F("amount") - F("deposit_amount")
+    totales = cierre.pagos.aggregate(
+        cash_total=Sum(recibido, filter=Q(method=Pago.Metodo.CASH)),
+        card_total=Sum(recibido, filter=Q(method=Pago.Metodo.CARD)),
+        deposit_total=Sum("deposit_amount"),
+    )
+    return {clave: valor or Decimal("0") for clave, valor in totales.items()}
 
 
 @transaction.atomic

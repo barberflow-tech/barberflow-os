@@ -16,6 +16,10 @@ export interface CitaPorCobrar {
   barbero: string
   inicio: string
   precio: number
+  /** Abono ya pagado al reservar (HU-20); 0 si no hubo. */
+  abono: number
+  /** Lo que falta recibir en caja: precio menos abono. */
+  porCobrar: number
 }
 
 export interface PagoRegistrado {
@@ -26,7 +30,11 @@ export interface PagoRegistrado {
   cliente: string
   servicio: string
   metodo: string
+  /** Precio del servicio. */
   monto: number
+  abono: number
+  /** Lo recibido en caja al cobrar. */
+  cobrado: number
   referencia: string
 }
 
@@ -38,6 +46,8 @@ interface CitaPorCobrarRespuesta {
   barber_name: string
   start_at: string
   price: string | number
+  deposit_amount?: string | number
+  amount_due?: string | number
 }
 
 interface PagoRespuesta {
@@ -49,6 +59,8 @@ interface PagoRespuesta {
   service_name: string
   method_label: string
   amount: string | number
+  deposit_amount?: string | number
+  collected_amount?: string | number
   card_reference?: string
 }
 
@@ -121,6 +133,8 @@ export async function listarPorCobrar(signal?: AbortSignal): Promise<CitaPorCobr
     barbero: cita.barber_name,
     inicio: cita.start_at,
     precio: Number(cita.price),
+    abono: Number(cita.deposit_amount ?? 0),
+    porCobrar: Number(cita.amount_due ?? cita.price),
   }))
 }
 
@@ -134,6 +148,8 @@ function aPago(pago: PagoRespuesta): PagoRegistrado {
     servicio: pago.service_name,
     metodo: pago.method_label,
     monto: Number(pago.amount),
+    abono: Number(pago.deposit_amount ?? 0),
+    cobrado: Number(pago.collected_amount ?? pago.amount),
     referencia: pago.card_reference ?? '',
   }
 }
@@ -151,6 +167,8 @@ export interface TotalPorMetodo {
 export interface ResumenDelDia {
   cantidad: number
   total: number
+  /** Parte del total que ya estaba abonada: no entró por caja. */
+  abonos: number
   porMetodo: TotalPorMetodo[]
   cobros: CobroDelDia[]
 }
@@ -159,6 +177,7 @@ interface ResumenRespuesta {
   summary: {
     total_transactions: number
     total_amount: string
+    deposit_total?: string
     by_method: Record<string, { count: number; total: string }>
   }
   transactions: (PagoRespuesta & { collected_by_name: string })[]
@@ -180,6 +199,7 @@ export async function resumirPagos(
   return {
     cantidad: summary.total_transactions,
     total: Number(summary.total_amount),
+    abonos: Number(summary.deposit_total ?? 0),
     porMetodo: Object.entries(summary.by_method).map(([metodo, datos]) => ({
       metodo,
       cantidad: datos.count,

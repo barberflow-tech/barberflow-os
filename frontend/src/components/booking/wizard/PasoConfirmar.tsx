@@ -1,6 +1,7 @@
 import { useForm, type Resolver } from 'react-hook-form'
+import { PoliticasReserva } from '@/components/booking/PoliticasReserva'
 import {
-  clienteSchema,
+  confirmacionSchema,
   type ClienteData,
   type ClienteFormValues,
 } from '@/lib/reservaSchema'
@@ -12,7 +13,7 @@ import { fechaLarga, formatearPrecio } from './formato'
 
 // Resolver mínimo para Zod (no se usa @hookform/resolvers: no está en el stack aprobado).
 const zodResolver: Resolver<ClienteFormValues> = (values) => {
-  const r = clienteSchema.safeParse(values)
+  const r = confirmacionSchema.safeParse(values)
   if (r.success) return { values: r.data, errors: {} }
   const errors: Record<string, { type: string; message: string }> = {}
   for (const issue of r.error.issues) {
@@ -46,7 +47,11 @@ export function PasoConfirmar({ error, enviando, onConfirmar }: Props) {
     resolver: zodResolver,
     // Quien tiene cuenta ya dio su nombre al registrarse: se precarga (editable).
     // El celular lo escribe siempre el cliente.
-    defaultValues: { nombre: nombreCuenta ?? '', celular: '' },
+    defaultValues: {
+      nombre: nombreCuenta ?? '',
+      celular: '',
+      aceptaPoliticas: false,
+    },
   })
 
   return (
@@ -100,6 +105,32 @@ export function PasoConfirmar({ error, enviando, onConfirmar }: Props) {
           {errors.celular && (
             <p className="text-xs text-[#B3263B] dark:text-[#E5283C]">
               {errors.celular.message}
+            </p>
+          )}
+        </div>
+        <div className="space-y-2 rounded-xl border border-[#101820]/15 p-4 dark:border-[#F7F1E8]/15">
+          <p className="text-xs font-semibold">Políticas de reserva</p>
+          <PoliticasReserva className="list-disc space-y-1 pl-4 text-xs text-[#101820]/70 dark:text-[#F7F1E8]/70" />
+          <a
+            href="/terminos"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block text-xs font-semibold text-[#B3263B] underline dark:text-[#E5283C]"
+          >
+            Leer las políticas completas
+          </a>
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              aria-invalid={!!errors.aceptaPoliticas}
+              className="mt-0.5 size-4 accent-[#B3263B]"
+              {...register('aceptaPoliticas')}
+            />
+            Acepto las políticas de reserva
+          </label>
+          {errors.aceptaPoliticas && (
+            <p className="text-xs text-[#B3263B] dark:text-[#E5283C]">
+              {errors.aceptaPoliticas.message}
             </p>
           )}
         </div>

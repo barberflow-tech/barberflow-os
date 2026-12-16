@@ -37,6 +37,18 @@ function Reporte({ cierre }: { cierre: CierreCaja }) {
             <dt>Ingresos</dt>
             <dd className="tabular-nums">{formatearPrecio(cierre.ingresos)}</dd>
           </div>
+          <div className="flex justify-between pl-4 text-sm">
+            <dt>Efectivo en caja</dt>
+            <dd className="tabular-nums">{formatearPrecio(cierre.efectivo)}</dd>
+          </div>
+          <div className="flex justify-between pl-4 text-sm">
+            <dt>Tarjeta</dt>
+            <dd className="tabular-nums">{formatearPrecio(cierre.tarjeta)}</dd>
+          </div>
+          <div className="flex justify-between pl-4 text-sm">
+            <dt>Abonos previos</dt>
+            <dd className="tabular-nums">{formatearPrecio(cierre.abonos)}</dd>
+          </div>
           <div className="flex justify-between">
             <dt>Comisiones liquidadas</dt>
             <dd className="tabular-nums">{formatearPrecio(cierre.comisiones)}</dd>

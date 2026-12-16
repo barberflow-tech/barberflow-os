@@ -23,6 +23,12 @@ export function ReciboDigital({ recibo }: { recibo: Recibo }) {
     ['Servicio', recibo.servicio],
     ['Barbero', recibo.barbero],
     ['Método de pago', recibo.metodo],
+    ...(recibo.abono > 0
+      ? [
+          ['Abono previo', formatearPrecio(recibo.abono)],
+          ['Pagado en caja', formatearPrecio(recibo.cobrado)],
+        ]
+      : []),
   ]
 
   return (

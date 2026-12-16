@@ -477,6 +477,18 @@ class CompletarCitaBarberoView(CitasAsignadasView):
         return Response({"id": cita.pk, "status": cita.status})
 
 
+class NoAsistioCitaBarberoView(CitasAsignadasView):
+    def post(self, request, cita_id: int):
+        barbero = self.barbero_asignado(request.user)
+        try:
+            cita = services.marcar_no_asistio_barbero(cita_id=cita_id, barbero=barbero)
+        except services.CitaNoEncontradaError as exc:
+            raise NotFound(str(exc)) from exc
+        except services.EstadoCitaInvalidoError as exc:
+            raise CitaNoModificable(str(exc)) from exc
+        return Response({"id": cita.pk, "status": cita.status})
+
+
 class FichaClienteView(APIView):
     """Base de la ficha del cliente (HU-17): barbero o admin, nunca el cliente."""
 

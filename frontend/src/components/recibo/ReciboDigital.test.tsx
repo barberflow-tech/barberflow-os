@@ -14,6 +14,8 @@ const RECIBO: Recibo = {
   servicio: 'Corte clásico',
   barbero: 'Thiago',
   monto: 30000,
+  abono: 0,
+  cobrado: 30000,
   metodo: 'Efectivo',
 }
 

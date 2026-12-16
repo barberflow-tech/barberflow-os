@@ -25,6 +25,7 @@ async function solicitar(
   ruta: string,
   mensajeErrorPorDefecto: string,
   init: RequestInit = {},
+  mensajeConflicto?: string,
 ): Promise<Response> {
   const token = useAuthStore.getState().accessToken
   let respuesta: Response
@@ -49,6 +50,9 @@ async function solicitar(
   }
   if (respuesta.status === 404) {
     throw new Error(NO_DISPONIBLE)
+  }
+  if (respuesta.status === 409 && mensajeConflicto) {
+    throw new Error(mensajeConflicto)
   }
   if (!respuesta.ok) {
     throw new Error(mensajeErrorPorDefecto)
@@ -76,6 +80,39 @@ export async function listarProductosInventario(): Promise<ProductoInventario[]>
     unidad: item.unit ?? 'und',
     cantidad: Number(item.stock ?? item.quantity ?? 0),
   }))
+}
+
+export async function crearProductoInventario(entrada: {
+  nombre: string
+  unidad: string
+  cantidad: number
+}): Promise<ProductoInventario> {
+  const respuesta = await solicitar(
+    '/inventory/products',
+    'No se pudo crear el producto.',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        name: entrada.nombre,
+        unit: entrada.unidad,
+        stock: entrada.cantidad,
+      }),
+    },
+    'Ya existe un producto con ese nombre.',
+  )
+  const item = (await respuesta.json()) as {
+    id: number | string
+    name: string
+    unit: string
+    stock: number | string
+  }
+
+  return {
+    id: item.id,
+    nombre: item.name,
+    unidad: item.unit,
+    cantidad: Number(item.stock),
+  }
 }
 
 export async function actualizarCantidadProducto(

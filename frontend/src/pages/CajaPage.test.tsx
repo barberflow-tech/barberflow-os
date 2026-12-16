@@ -371,3 +371,99 @@ describe('CajaPage (SCRUM-77)', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('CajaPage con abono previo (HU-20)', () => {
+  const ABONADA = {
+    ...CITA,
+    price: '55000.00',
+    deposit_amount: '27500.00',
+    amount_due: '27500.00',
+    payment_status: 'PARTIAL',
+  }
+  const PAGO_ABONADO = {
+    ...PAGO,
+    amount: '55000.00',
+    deposit_amount: '27500.00',
+    collected_amount: '27500.00',
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('Dado una cita con abono pagado, Cuando la selecciona, Entonces el total a cobrar es solo el saldo', async () => {
+    simularApi({ pendientes: json(200, [ABONADA]) })
+    abrir()
+
+    const fila = await screen.findByRole('button', { name: /Sofía Gómez/ })
+    expect(fila).toHaveTextContent(/Abonó \$\s?27\.500/)
+    await userEvent.click(fila)
+
+    const panel = screen.getByRole('region', { name: 'Cobro' })
+    expect(within(panel).getByTestId('caja-total')).toHaveTextContent('27.500')
+    expect(panel).toHaveTextContent(/Servicio\s*\$\s?55\.000/)
+    expect(panel).toHaveTextContent(/Abono ya pagado\s*−\$\s?27\.500/)
+  })
+
+  it('Dado un cobro con abono, Cuando se registra, Entonces el aviso dice lo recibido en caja', async () => {
+    simularApi({
+      pendientes: json(200, [ABONADA]),
+      cobro: json(201, PAGO_ABONADO),
+    })
+    abrir()
+
+    await userEvent.click(await screen.findByRole('button', { name: /Sofía Gómez/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cobrar' }))
+
+    const aviso = await screen.findByRole('status')
+    expect(aviso).toHaveTextContent(/\$\s?27\.500 \(Efectivo\)/)
+    expect(aviso).toHaveTextContent(/abono previo \$\s?27\.500/)
+  })
+
+  it('Dado un abono que cubre todo el servicio, Cuando lo selecciona, Entonces avisa que no hay que recibir dinero', async () => {
+    simularApi({
+      pendientes: json(200, [
+        { ...ABONADA, deposit_amount: '55000.00', amount_due: '0.00' },
+      ]),
+    })
+    abrir()
+
+    await userEvent.click(await screen.findByRole('button', { name: /Sofía Gómez/ }))
+
+    expect(screen.getByRole('region', { name: 'Cobro' })).toHaveTextContent(
+      'no recibas dinero',
+    )
+  })
+
+  it('Dado cobros con abono, Cuando abre el historial, Entonces ve por separado los abonos previos', async () => {
+    simularApi({
+      pagos: json(200, {
+        summary: {
+          total_transactions: 1,
+          total_amount: '55000.00',
+          deposit_total: '27500.00',
+          by_method: {
+            CASH: { count: 1, total: '27500.00' },
+            CARD: { count: 0, total: '0' },
+          },
+        },
+        transactions: [PAGO_ABONADO],
+      }),
+    })
+    abrir()
+    await userEvent.click(screen.getByRole('tab', { name: 'Historial' }))
+
+    const totales = await screen.findByRole('group', { name: 'Totales por método' })
+    expect(totales).toHaveTextContent(/Efectivo · 1 cobro\s*\$\s?27\.500/)
+    expect(totales).toHaveTextContent(/Abonos previos\s*\$\s?27\.500/)
+    expect(screen.getByTestId('historial-total')).toHaveTextContent('55.000')
+    expect(screen.getByRole('list', { name: 'Cobros del día' })).toHaveTextContent(
+      /Abono previo \$\s?27\.500/,
+    )
+  })
+})

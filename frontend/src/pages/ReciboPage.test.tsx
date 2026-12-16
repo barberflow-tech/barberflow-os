@@ -119,3 +119,39 @@ describe('ReciboPage (SCRUM-98)', () => {
     },
   )
 })
+
+describe('Recibo con abono previo (HU-20)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('Dado un pago con abono, Cuando abre el recibo, Entonces separa el abono de lo pagado en caja', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      responder(200, {
+        ...RESPUESTA,
+        amount: '55000.00',
+        deposit_amount: '27500.00',
+        collected_amount: '27500.00',
+      }),
+    )
+    abrir()
+
+    const recibo = await screen.findByRole('article', { name: 'Recibo R-000123' })
+    expect(recibo).toHaveTextContent(/Abono previo\s*\$\s?27\.500/)
+    expect(recibo).toHaveTextContent(/Pagado en caja\s*\$\s?27\.500/)
+    expect(screen.getByTestId('recibo-monto')).toHaveTextContent('55.000')
+  })
+
+  it('Dado un pago sin abono, Cuando abre el recibo, Entonces no menciona abonos', async () => {
+    vi.mocked(fetch).mockResolvedValue(responder(200))
+    abrir()
+
+    const recibo = await screen.findByRole('article', { name: 'Recibo R-000123' })
+    expect(recibo).not.toHaveTextContent('Abono')
+  })
+})

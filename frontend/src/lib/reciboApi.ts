@@ -15,7 +15,12 @@ export interface Recibo {
   cliente: string
   servicio: string
   barbero: string
+  /** Precio del servicio. */
   monto: number
+  /** Abono pagado al reservar (HU-20); 0 si no hubo. */
+  abono: number
+  /** Lo pagado en caja. */
+  cobrado: number
   metodo: string
 }
 
@@ -28,6 +33,8 @@ interface ReciboRespuesta {
   service_name: string
   barber_name: string
   amount: string | number
+  deposit_amount?: string | number
+  collected_amount?: string | number
   method_label: string
 }
 
@@ -72,6 +79,8 @@ export async function obtenerRecibo(id: string): Promise<Recibo> {
     servicio: datos.service_name,
     barbero: datos.barber_name,
     monto: Number(datos.amount),
+    abono: Number(datos.deposit_amount ?? 0),
+    cobrado: Number(datos.collected_amount ?? datos.amount),
     metodo: datos.method_label,
   }
 }

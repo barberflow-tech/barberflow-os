@@ -10,6 +10,10 @@ export interface CierreCaja {
   cerradoPor: string
   barberia: string
   ingresos: number
+  /** Dónde está el dinero de esos ingresos. */
+  efectivo: number
+  tarjeta: number
+  abonos: number
   cobros: number
   comisiones: number
   porBarbero: { id: number; barbero: string; monto: number }[]
@@ -21,6 +25,9 @@ interface CierreRespuesta {
   closed_by_name: string
   barbershop_name: string
   total_income: string
+  cash_total?: string
+  card_total?: string
+  deposit_total?: string
   total_transactions: number
   total_commissions: string
   commissions_by_barber: { barber_id: number; barber_name: string; amount: string }[]
@@ -33,6 +40,9 @@ function aCierre(datos: CierreRespuesta): CierreCaja {
     cerradoPor: datos.closed_by_name,
     barberia: datos.barbershop_name,
     ingresos: Number(datos.total_income),
+    efectivo: Number(datos.cash_total ?? 0),
+    tarjeta: Number(datos.card_total ?? 0),
+    abonos: Number(datos.deposit_total ?? 0),
     cobros: datos.total_transactions,
     comisiones: Number(datos.total_commissions),
     porBarbero: datos.commissions_by_barber.map((fila) => ({

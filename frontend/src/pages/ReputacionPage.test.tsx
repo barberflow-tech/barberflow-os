@@ -136,3 +136,16 @@ describe('ReputacionPage', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 })
+
+describe('Reputación con pocas calificaciones (HU-19)', () => {
+  it('Dado que ya tiene alguna, cuando aún no llega al mínimo, entonces no dice que no tiene ninguna', async () => {
+    // El backend no entrega las recientes hasta que hay suficientes.
+    simular({ ...sinSuficientes, ratings_count: 1, recent_ratings: [] })
+    abrir()
+
+    expect(await screen.findByTestId('cantidad')).toHaveTextContent('1')
+    expect(screen.queryByText('Aún no tienes calificaciones.')).not.toBeInTheDocument()
+    expect(screen.getByText('Comentarios aún ocultos')).toBeInTheDocument()
+    expect(screen.getByText(/para proteger a quien opina/i)).toBeInTheDocument()
+  })
+})

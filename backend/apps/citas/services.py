@@ -462,20 +462,45 @@ def listar_agenda_barbero(
     )
 
 
-@transaction.atomic
-def completar_cita_barbero(*, cita_id: int, barbero: Barbero) -> Cita:
-    # La segunda solicitud lee el estado persistido por la primera.
+def _cerrar_cita_iniciada(
+    cita_id: int, barbero: Barbero, estado: str, mensaje_estado: str
+) -> Cita:
+    """Cierra una cita confirmada del barbero cuya hora ya llegó.
+
+    La segunda solicitud espera el bloqueo y lee el estado que dejó la primera.
+    """
     cita = citas_asignadas(barbero).select_for_update().filter(pk=cita_id).first()
     if cita is None:
         raise CitaNoEncontradaError("La cita no existe.")
     if cita.status != Cita.Estado.CONFIRMED:
-        raise EstadoCitaInvalidoError("Solo puedes completar citas confirmadas.")
+        raise EstadoCitaInvalidoError(mensaje_estado)
     if cita.start_at > timezone.now():
         raise EstadoCitaInvalidoError("La cita todavía no ha empezado.")
 
-    cita.status = Cita.Estado.COMPLETED
+    cita.status = estado
     cita.save(update_fields=["status", "updated_at"])
     return cita
+
+
+@transaction.atomic
+def completar_cita_barbero(*, cita_id: int, barbero: Barbero) -> Cita:
+    return _cerrar_cita_iniciada(
+        cita_id,
+        barbero,
+        Cita.Estado.COMPLETED,
+        "Solo puedes completar citas confirmadas.",
+    )
+
+
+@transaction.atomic
+def marcar_no_asistio_barbero(*, cita_id: int, barbero: Barbero) -> Cita:
+    """El cliente no se presentó: no se cobra y pesa en su riesgo (HU-07)."""
+    return _cerrar_cita_iniciada(
+        cita_id,
+        barbero,
+        Cita.Estado.NO_SHOW,
+        "Solo puedes marcar la inasistencia de citas confirmadas.",
+    )
 
 
 def validar_anticipacion_minima(inicio: datetime, ahora: datetime) -> None:

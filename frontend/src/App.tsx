@@ -26,6 +26,7 @@ import ReputacionPage from '@/pages/ReputacionPage'
 import ReciboPage from '@/pages/ReciboPage'
 import ReservarPage from '@/pages/ReservarPage'
 import SaldoPage from '@/pages/SaldoPage'
+import TerminosPage from '@/pages/TerminosPage'
 
 export function App() {
   return (
@@ -36,6 +37,7 @@ export function App() {
         <Route path="/registro" element={<LoginPage />} />
         <Route path="/restablecer" element={<LoginPage />} />
         <Route path="/reservar" element={<ReservarPage />} />
+        <Route path="/terminos" element={<TerminosPage />} />
         <Route path="/no-autorizado" element={<NoAutorizadoPage />} />
 
         <Route element={<RoleGuard allowedRoles={['admin', 'barbero', 'cliente']} />}>

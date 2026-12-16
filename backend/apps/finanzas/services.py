@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
-from django.db.models import Count, QuerySet, Sum, Window
+from django.db.models import Count, F, QuerySet, Sum, Window
 from django.utils import timezone
 
 from apps.barberias.models import Barberia, barberia_de
@@ -91,6 +91,17 @@ def monto_abonado(cita: Cita) -> Decimal:
     return monto if monto is not None else Decimal("0")
 
 
+def abono_aplicado(cita: Cita) -> Decimal:
+    """Parte del precio ya pagada con un abono APROBADO (HU-20), sin pasar del precio.
+
+    Lee la relacion `cita.abono`: en una lista hay que traerla con `select_related`.
+    """
+    abono = getattr(cita, "abono", None)
+    if abono is None or abono.status != EstadoAbono.APPROVED:
+        return Decimal("0")
+    return min(abono.amount, cita.price)
+
+
 def estado_de_pago(cita: Cita) -> EstadoPago:
     """PAID si la cita ya se cobro, PARTIAL si solo hay abono y PENDING si no hay nada."""
     if cita.status == Cita.Estado.PAID:
@@ -163,6 +174,7 @@ def _crear_pago(
         barberia=cita.barberia,
         appointment=cita,
         amount=cita.price,
+        deposit_amount=abono_aplicado(cita),
         method=metodo,
         card_reference=referencia if metodo == Pago.Metodo.CARD else "",
         collected_by=administrador,
@@ -294,7 +306,7 @@ def listar_citas_por_cobrar(barberia: Barberia) -> QuerySet[Cita]:
     """Citas completadas de la barberia que aun no se cobran, las mas antiguas primero."""
     return (
         Cita.objects.filter(barberia=barberia, status=Cita.Estado.COMPLETED)
-        .select_related("client__perfil", "service", "barber")
+        .select_related("client__perfil", "service", "barber", "abono")
         .order_by("start_at", "pk")
     )
 
@@ -314,7 +326,11 @@ def listar_pagos_del_dia(barberia: Barberia, dia: date | None = None) -> QuerySe
 
 
 def resumir_pagos_del_dia(barberia: Barberia, dia: date | None = None):
-    """Detalle y totales en la misma consulta, aun si se registran cobros en paralelo."""
+    """Detalle y totales en la misma consulta, aun si se registran cobros en paralelo.
+
+    `total_amount` es el ingreso de los servicios; cada metodo suma solo lo recibido
+    en caja y `deposit_total` lo que ya estaba abonado.
+    """
     dia = dia or timezone.localdate(timezone=ZONA_HORARIA_BARBERIA)
     pagos = list(
         listar_pagos_del_dia(barberia, dia)
@@ -322,7 +338,10 @@ def resumir_pagos_del_dia(barberia: Barberia, dia: date | None = None):
         .annotate(
             total_del_dia=Window(Sum("amount")),
             cantidad_del_dia=Window(Count("pk")),
-            total_del_metodo=Window(Sum("amount"), partition_by="method"),
+            abonos_del_dia=Window(Sum("deposit_amount")),
+            total_del_metodo=Window(
+                Sum(F("amount") - F("deposit_amount")), partition_by="method"
+            ),
             cantidad_del_metodo=Window(Count("pk"), partition_by="method"),
         )
     )
@@ -340,6 +359,7 @@ def resumir_pagos_del_dia(barberia: Barberia, dia: date | None = None):
         "summary": {
             "total_transactions": pagos[0].cantidad_del_dia if pagos else 0,
             "total_amount": pagos[0].total_del_dia if pagos else Decimal("0"),
+            "deposit_total": pagos[0].abonos_del_dia if pagos else Decimal("0"),
             "by_method": por_metodo,
         },
         "transactions": pagos,

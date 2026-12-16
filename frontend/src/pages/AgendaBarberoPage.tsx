@@ -3,7 +3,12 @@ import '@fontsource/barlow-condensed/700.css'
 import { useEffect, useRef, useState } from 'react'
 import { ModalFichaCliente } from '@/components/agenda/ModalFichaCliente'
 import { PestanasBarbero } from '@/components/barbero/PestanasBarbero'
-import { completarCita, listarAgenda, type CitaAgenda } from '@/lib/agendaBarberoApi'
+import {
+  completarCita,
+  listarAgenda,
+  marcarNoAsistio,
+  type CitaAgenda,
+} from '@/lib/agendaBarberoApi'
 import { useAuthStore } from '@/stores/useAuthStore'
 
 const fecha = new Intl.DateTimeFormat('es-CO', {
@@ -24,6 +29,7 @@ export function AgendaBarberoPage() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState<number | null>(null)
+  const [porConfirmar, setPorConfirmar] = useState<number | null>(null)
   const [clienteFicha, setClienteFicha] = useState<ClienteSeleccionado | null>(null)
   const enviando = useRef(false)
   const logout = useAuthStore((state) => state.logout)
@@ -53,19 +59,21 @@ export function AgendaBarberoPage() {
     setIntento((previo) => previo + 1)
   }
 
-  async function completar(id: number) {
+  /** Completa la cita o marca la inasistencia: en ambos casos sale de la agenda. */
+  async function cerrar(id: number, accion: (id: number) => Promise<void>) {
     if (enviando.current) return
     enviando.current = true
     setGuardando(id)
     setError('')
     try {
-      await completarCita(id)
+      await accion(id)
       setCitas((pendientes) => pendientes.filter((cita) => cita.id !== id))
     } catch (fallo) {
-      setError(fallo instanceof Error ? fallo.message : 'No se pudo completar la cita.')
+      setError(fallo instanceof Error ? fallo.message : 'No se pudo cerrar la cita.')
     } finally {
       enviando.current = false
       setGuardando(null)
+      setPorConfirmar(null)
     }
   }
 
@@ -144,15 +152,51 @@ export function AgendaBarberoPage() {
                         Ver ficha
                       </button>
                     )}
-                    {cita.can_complete ? (
-                      <button
-                        type="button"
-                        disabled={guardando !== null}
-                        onClick={() => void completar(cita.id)}
-                        className="rounded-full bg-[#C51F32] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                    {cita.can_complete && porConfirmar === cita.id ? (
+                      <div
+                        role="group"
+                        aria-label="Confirmar inasistencia"
+                        className="flex flex-wrap items-center gap-2"
                       >
-                        {guardando === cita.id ? 'Completando…' : 'Completar cita'}
-                      </button>
+                        <p className="text-sm">
+                          ¿{cita.client} no se presentó? No se puede deshacer.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={guardando !== null}
+                          onClick={() => void cerrar(cita.id, marcarNoAsistio)}
+                          className="rounded-full bg-[#C51F32] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                        >
+                          {guardando === cita.id ? 'Guardando…' : 'Sí, no asistió'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={guardando !== null}
+                          onClick={() => setPorConfirmar(null)}
+                          className="rounded-full border border-current px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                        >
+                          Volver
+                        </button>
+                      </div>
+                    ) : cita.can_complete ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={guardando !== null}
+                          onClick={() => setPorConfirmar(cita.id)}
+                          className="rounded-full border border-current px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                        >
+                          No asistió
+                        </button>
+                        <button
+                          type="button"
+                          disabled={guardando !== null}
+                          onClick={() => void cerrar(cita.id, completarCita)}
+                          className="rounded-full bg-[#C51F32] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                        >
+                          {guardando === cita.id ? 'Completando…' : 'Completar cita'}
+                        </button>
+                      </>
                     ) : (
                       <p>
                         {cita.status === 'PENDING'
